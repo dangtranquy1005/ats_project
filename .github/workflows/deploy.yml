@@ -26,11 +26,12 @@ jobs:
           persist-credentials: false
 
       - name: Deploy release to Docker Desktop
-        shell: powershell
+        shell: 'powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}"'
         env:
           RELEASE_TAG: ${{ inputs.image_tag }}
           DEMO_ENV_FILE: ${{ vars.ATS_DEMO_ENV_FILE }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $envFile = $env:DEMO_ENV_FILE
           if (-not $envFile) {
             $envFile = 'D:\CDTH\ATS-project\ats\.env.demo'
