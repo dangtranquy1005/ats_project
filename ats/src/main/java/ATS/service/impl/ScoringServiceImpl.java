@@ -220,6 +220,7 @@ public class ScoringServiceImpl implements ScoringService {
                         available.contains(r.getSkill().getSkillId()))).toList())
                 .experienceYears(experienceYears).requiredExperienceYears(job.getMinExperienceYears())
                 .educationRequirements(job.getEducationRequirements())
+                .allowInProgressEducation(job.isAllowInProgressEducation())
                 .algorithmVersion(VERSION).build();
     }
 
@@ -277,7 +278,7 @@ public class ScoringServiceImpl implements ScoringService {
             // Áp dụng cả bản ghi NLP cũ có degree = null, không cần tải lại CV.
             return cv.getEducations().stream()
                     .map(e -> ATS.enums.EducationLevel.fromCvEducation(
-                            e.getDegree(), e.getInstitution(), e.getSourceText()))
+                            e.getDegree(), e.getInstitution(), e.getSourceText(), job.isAllowInProgressEducation()))
                     .anyMatch(level -> level.meets(requiredLevel.get())) ? 1 : 0;
         }
         String requirement = normalized(job.getEducationRequirements());
