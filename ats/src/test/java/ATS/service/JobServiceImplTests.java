@@ -90,6 +90,23 @@ class JobServiceImplTests {
         service.updateConfig(10L, new ScoringConfigRequest(0.5, 0.3, 0.2, null, null), 1L);
         assertNull(result.getAlgorithmVersion());
     }
+    @Test void studyPolicyIsSavedReturnedAndInvalidatesScores() {
+        ATS.entities.User owner=new ATS.entities.User();owner.setId(1L);job.setUser(owner);
+        ATS.entities.CVs cv=new ATS.entities.CVs();
+        ATS.entities.MatchResult result=new ATS.entities.MatchResult();result.setAlgorithmVersion(ScoringService.ALGORITHM_VERSION);
+        cv.setMatchResult(result);job.getCvs().add(cv);
+        assertFalse(service.getJob(10L,1L).isAllowInProgressEducation());
+        var request=ATS.dto.JobRequest.builder().title("Backend Intern").educationRequirements("UNIVERSITY")
+                .allowInProgressEducation(true).build();
+        assertTrue(service.updateJob(10L,request,1L).isAllowInProgressEducation());
+        assertTrue(service.getJob(10L,1L).isAllowInProgressEducation());assertNull(result.getAlgorithmVersion());
+        request.setAllowInProgressEducation(null);
+        assertTrue(service.updateJob(10L,request,1L).isAllowInProgressEducation());
+        request.setAllowInProgressEducation(false);
+        assertFalse(service.updateJob(10L,request,1L).isAllowInProgressEducation());
+        request.setAllowInProgressEducation(true);request.setEducationRequirements("NONE");
+        assertFalse(service.updateJob(10L,request,1L).isAllowInProgressEducation());
+    }
 
     @Test
     void replacingSkillsReusesExistingCompositeKeyAndSupportsLegacyWeight() {

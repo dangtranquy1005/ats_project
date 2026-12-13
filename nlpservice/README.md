@@ -144,7 +144,17 @@ Thời gian hiện tại có endDate null và isCurrent true. Ngày đảo ngư�
 
 Mỗi khối học vấn được ngăn bằng một dòng trống. Năm tốt nghiệp chỉ được ghi khi
 có nhãn như Graduated hoặc Tốt nghiệp. Trường không xác định được để null và giữ
-sourceText để HR đối chiếu. Confidence 1.0 biểu thị khớp từ điển, không chứng minh
+sourceText để HR đối chiếu. Bằng cấp cụ thể như Bachelor, Associate, Master được
+ưu tiên. Nếu chỉ có tên trường trong mục Học vấn/Education, các từ Đại học,
+dai hoc, University, College cũng được nhận diện, không phân biệt hoa/thường.
+NLP giữ nhãn University/College trong degree khi chỉ suy ra từ tên trường;
+Spring Boot quyết định matching. Theo chính sách hiện tại, cả hai nhãn này đáp
+ứng yêu cầu Đại học. Nếu ghi rõ Associate/Cao đẳng thì vẫn xét ở mức Cao đẳng.
+Java chỉ chấp nhận đoạn đang học/chưa tốt nghiệp/expected khi JD bật
+`allowInProgressEducation`; mặc định tắt. Bậc học tối thiểu vẫn được kiểm tra.
+Từ University/College chỉ nằm trong mục kinh nghiệm không tạo bản ghi học vấn.
+
+Confidence 1.0 biểu thị khớp từ điển, không chứng minh
 ứng viên thành thạo kỹ năng đó. Việc nhận diện một kỹ năng trong text cần được
 đối chiếu thêm với ngữ cảnh khi dùng để ra quyết định tuyển dụng.
 

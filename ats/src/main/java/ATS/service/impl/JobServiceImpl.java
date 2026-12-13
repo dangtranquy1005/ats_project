@@ -69,6 +69,7 @@ public class JobServiceImpl implements JobService {
         return JobDetailResponse.builder().jobId(job.getJobId()).title(job.getTitle())
                 .description(job.getDescription()).minExperienceYears(job.getMinExperienceYears())
                 .educationRequirements(job.getEducationRequirements()).status(job.getStatus())
+                .allowInProgressEducation(job.isAllowInProgressEducation())
                 .userId(userId).createdAt(job.getCreatedAt()).updatedAt(job.getUpdatedAt())
                 .requiredSkills(skillResponses(job)).totalApplications(job.getCvs().size()).build();
     }
@@ -99,6 +100,11 @@ public class JobServiceImpl implements JobService {
             job.setMinExperienceYears(request.getMinExperienceYears());
         }
         job.setEducationRequirements(ATS.enums.EducationLevel.canonicalRequirement(request.getEducationRequirements()));
+        // Client cũ không gửi trường này: giữ lựa chọn đã lưu khi sửa JD.
+        if (request.getAllowInProgressEducation() != null) {
+            job.setAllowInProgressEducation(request.getAllowInProgressEducation());
+        }
+        if ("NONE".equals(job.getEducationRequirements())) job.setAllowInProgressEducation(false);
         invalidateScores(job);
     }
 
@@ -216,6 +222,7 @@ public class JobServiceImpl implements JobService {
     private JobResponse response(Job job) {
         return JobResponse.builder().jobId(job.getJobId()).title(job.getTitle()).description(job.getDescription())
                 .minExperienceYears(job.getMinExperienceYears()).educationRequirements(job.getEducationRequirements())
+                .allowInProgressEducation(job.isAllowInProgressEducation())
                 .status(job.getStatus()).userId(job.getUser().getId()).createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt()).requiredSkills(skillResponses(job)).build();
     }

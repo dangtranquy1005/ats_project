@@ -221,7 +221,7 @@ class ScoringServiceImplTests {
         assertEquals(0,service.scorePending(1L,2L).getUpdatedCvs());
     }
 
-    @Test void educationUsesBilingualMinimumLevelAndIgnoresSchoolAndMajorNames() {
+    @Test void educationUsesBilingualMinimumLevelAndFallsBackToSchoolName() {
         available(1L,2L,3L); job.setEducationRequirements("Đại học");
         CVEducation education=new CVEducation();cv.getEducations().add(education);
         for(String degree:List.of("Bachelor","BSc","Kỹ sư","Master","Doctorate")) {
@@ -235,11 +235,83 @@ class ScoringServiceImplTests {
             assertFalse(cv.getMatchResult().isPassedHardFilter(),degree);
         }
         education.setDegree(null);education.setInstitution("Example University");education.setFieldOfStudy("Bachelor program");
-        service.rescore(1L,2L);assertEquals(0.0,cv.getMatchResult().getEducationScore());
+        service.rescore(1L,2L);assertEquals(1.0,cv.getMatchResult().getEducationScore());
         education.setDegree("Bachelor");education.setSourceText("Pursuing Bachelor, expected 2028");
         service.rescore(1L,2L);assertFalse(cv.getMatchResult().isPassedHardFilter());
         job.setEducationRequirements("NONE");cv.getEducations().clear();
         service.rescore(1L,2L);assertTrue(cv.getMatchResult().isPassedHardFilter());
+    }
+
+    @Test void schoolKeywordsScoreLegacyNlpRecordsWithoutScanningOtherCvSections() {
+        available(1L,2L,3L); job.setEducationRequirements("UNIVERSITY");
+        job.setW1(0.8); job.setW3(0.2);
+        CVEducation education=new CVEducation(); cv.getEducations().add(education);
+        for (String school:List.of("Đại học Bách khoa", "DAI HOC Bach Khoa", "Example University", "Example College")) {
+            education.setInstitution(school); education.setDegree(null);
+            service.rescore(1L,2L);
+            assertEquals(1.0,cv.getMatchResult().getEducationScore(),school);
+            assertEquals(1.0,cv.getMatchResult().getOverallScore(),school);
+            assertTrue(cv.getMatchResult().isPassedHardFilter(),school);
+        }
+        education.setInstitution(null); education.setSourceText("Học vấn: Đại học Bách khoa");
+        service.rescore(1L,2L); assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        education.setSourceText(null); education.setFieldOfStudy("University partnerships");
+        CVExperience experience=new CVExperience(); experience.setCompanyName("Example University");
+        experience.setDescription("Built a college admission website"); cv.getExperiences().add(experience);
+        service.rescore(1L,2L); assertEquals(0.0,cv.getMatchResult().getEducationScore());
+        assertFalse(cv.getMatchResult().isPassedHardFilter());
+    }
+
+    @Test void collegeKeywordsMeetUniversityRequirementButExplicitAssociateStaysLower() {
+        available(1L,2L,3L);
+        CVEducation education=new CVEducation(); cv.getEducations().add(education);
+        education.setInstitution("Example College");
+        job.setEducationRequirements("COLLEGE");
+        service.rescore(1L,2L); assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        assertTrue(cv.getMatchResult().isPassedHardFilter());
+        job.setEducationRequirements("UNIVERSITY");
+        service.rescore(1L,2L); assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        education.setDegree("College"); // Dữ liệu mới do NLP suy ra từ tên trường.
+        service.rescore(1L,2L); assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        education.setDegree("Bachelor");
+        service.rescore(1L,2L); assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        education.setDegree("Associate"); education.setInstitution("Example University");
+        service.rescore(1L,2L); assertEquals(0.0,cv.getMatchResult().getEducationScore());
+        education.setDegree("Cao đẳng"); education.setInstitution("Example College");
+        service.rescore(1L,2L); assertEquals(0.0,cv.getMatchResult().getEducationScore());
+        education.setDegree("College"); job.setEducationRequirements("MASTER");
+        service.rescore(1L,2L); assertEquals(0.0,cv.getMatchResult().getEducationScore());
+    }
+
+    @Test void previousEducationAlgorithmIsAutomaticallyRescored() {
+        available(1L,2L,3L); job.setEducationRequirements("UNIVERSITY");
+        CVEducation education=new CVEducation(); education.setInstitution("Example University");
+        cv.getEducations().add(education); service.rescore(1L,2L);
+        cv.getMatchResult().setAlgorithmVersion("weighted-coverage-v2-education-level");
+        cv.getMatchResult().setEducationScore(0.0);
+        assertEquals(1,service.scorePending(1L,2L).getUpdatedCvs());
+        assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        assertEquals(ScoringService.ALGORITHM_VERSION,cv.getMatchResult().getAlgorithmVersion());
+    }
+    @Test void perJobStudyPolicyAcceptsExpectedGraduationAndStillChecksLevel() {
+        available(1L,2L,3L);job.setEducationRequirements("UNIVERSITY");
+        CVEducation education=new CVEducation();
+        education.setInstitution("Hanoi University of Civil Engineering");
+        education.setSourceText("Hanoi University of Civil Engineering | Information Technology | Expected graduation: 2027");
+        cv.getEducations().add(education);
+        service.rescore(1L,2L);assertEquals(0.0,cv.getMatchResult().getEducationScore());
+        job.setAllowInProgressEducation(true);
+        service.rescore(1L,2L);assertEquals(1.0,cv.getMatchResult().getEducationScore());
+        assertTrue(cv.getMatchResult().isPassedHardFilter());
+        when(results.findDetail(10L,2L)).thenReturn(Optional.of(cv.getMatchResult()));
+        assertTrue(service.getMatchDetail(10L,2L).getAllowInProgressEducation());
+        job.setAllowInProgressEducation(false); // Bản chụp phải giữ lựa chọn tại lúc chấm.
+        assertTrue(service.getMatchDetail(10L,2L).getAllowInProgressEducation());
+        service.rescore(1L,2L);assertFalse(cv.getMatchResult().isPassedHardFilter());
+        job.setAllowInProgressEducation(true);education.setDegree("Associate");
+        service.rescore(1L,2L);assertEquals(0.0,cv.getMatchResult().getEducationScore());
+        education.setDegree(null);education.setInstitution(null);education.setSourceText("Currently studying");
+        service.rescore(1L,2L);assertEquals(0.0,cv.getMatchResult().getEducationScore());
     }
 
     @Test

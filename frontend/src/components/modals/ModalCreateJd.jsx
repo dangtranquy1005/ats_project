@@ -12,6 +12,7 @@ export default function ModalCreateJd() {
   const [description, setDescription] = useState('');
   const [minExp, setMinExp] = useState(0);
   const [education, setEducation] = useState('NONE');
+  const [allowInProgressEducation, setAllowInProgressEducation] = useState(false);
   const [requiredSkills, setRequiredSkills] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,6 +21,7 @@ export default function ModalCreateJd() {
     setTitle(data?.title || ''); setDescription(data?.description || '');
     setMinExp(isEdit ? data.minExp : data?.imported ? (data.minExperienceYears ?? '') : 0);
     setEducation(educationValue(isEdit ? data.education : data?.educationRequirements));
+    setAllowInProgressEducation(Boolean(data?.allowInProgressEducation));
     setRequiredSkills((data?.requiredSkills || []).map(s => ({...s})));
     setError(''); setBusy(false);
   }, [isOpen, isEdit, data]);
@@ -32,7 +34,7 @@ export default function ModalCreateJd() {
     }
     setBusy(true); setError('');
     try {
-      const payload = { title: title.trim(), description: description.trim(), minExp: Number(minExp), education, requiredSkills };
+      const payload = { title: title.trim(), description: description.trim(), minExp: Number(minExp), education, allowInProgressEducation: education !== 'NONE' && allowInProgressEducation, requiredSkills };
       if (isEdit) await updateJob(data.id, payload); else await createJob(payload);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -46,6 +48,10 @@ export default function ModalCreateJd() {
       <label className="block text-sm font-medium">Mô tả công việc<textarea aria-label="Mô tả công việc" className={input} rows={4} value={description} onChange={e => setDescription(e.target.value)} /></label>
       <label className="block text-sm font-medium">Kinh nghiệm tối thiểu (năm)<input aria-label="Kinh nghiệm tối thiểu" className={input} type="number" min="0" step="1" required value={minExp} onChange={e => setMinExp(e.target.value)} /></label>
       <div><label className="block text-sm font-medium">Yêu cầu học vấn<select aria-label="Yêu cầu học vấn" className={input} value={education} onChange={e => setEducation(e.target.value)}>{Object.entries(EDUCATION_LEVELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}{!EDUCATION_LEVELS[education]&&<option value={education}>Yêu cầu đã lưu: {education}</option>}</select></label><p className="text-xs text-slate-500 mt-1">Ứng viên có trình độ này hoặc cao hơn sẽ đáp ứng yêu cầu. Chọn “Không yêu cầu” nếu không cần xét bằng cấp.</p></div>
+      <label className={`flex items-start gap-3 rounded-lg border p-3 ${education === 'NONE' ? 'bg-slate-50 text-slate-400' : 'bg-blue-50 border-blue-200 cursor-pointer'}`}>
+        <input type="checkbox" className="mt-1 h-4 w-4 accent-blue-600" disabled={education === 'NONE' || busy} checked={education !== 'NONE' && allowInProgressEducation} onChange={e => setAllowInProgressEducation(e.target.checked)} />
+        <span><span className="block text-sm font-medium">Chấp nhận ứng viên đang theo học</span><span className="block text-xs mt-1">{education === 'NONE' ? 'Chọn yêu cầu học vấn để sử dụng lựa chọn này.' : 'Phù hợp khi tuyển thực tập sinh hoặc sinh viên năm cuối. Ứng viên vẫn cần theo học đúng bậc yêu cầu hoặc cao hơn.'}</span></span>
+      </label>
       <div className="border border-slate-200 rounded-lg p-3 text-sm space-y-2">
         <p className="font-semibold">Kỹ năng đã chọn ({requiredSkills.length})</p>
         {requiredSkills.map(s => <p key={s.skillId}>{s.skillName} · {s.mandatory ? 'Bắt buộc' : 'Ưu tiên'} · {skillImportanceLabel(s.weight)}</p>)}

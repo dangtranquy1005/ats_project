@@ -140,6 +140,14 @@ DEGREES = [
     (r"\b(?:associate(?:'s)?|cao đẳng)\b", "Associate"),
 ]
 
+# Chỉ dùng trong phần học vấn, sau khi đã tìm bằng cấp cụ thể.
+# Giữ University/College thay vì bịa thành Bachelor/Associate khi CV chỉ ghi tên trường.
+EDUCATION_LEVEL_KEYWORDS = [
+    (r"\b(?:university|dai\s+hoc)\b", "University"),
+    (r"\b(?:college|cao\s+dang)\b", "College"),
+]
+INSTITUTION = re.compile(r"\b(?:university|college|institute|dai\s+hoc|cao\s+dang|hoc\s+vien)\b")
+
 
 def extract_educations(section: str) -> list[Education]:
     if not section:
@@ -148,10 +156,12 @@ def extract_educations(section: str) -> list[Education]:
     result = []
     for block in blocks:
         lines = block.splitlines()
-        institution = next((line.strip(" |-") for line in lines if re.search(
-            r"university|college|institute|đại học|cao đẳng|học viện|dai hoc", line, re.I)), None)
-        # Bỏ dấu cho quy tắc bằng cấp; không suy ra Bachelor chỉ từ tên trường University/Đại học.
+        institution = next((line.strip(" |-") for line in lines if INSTITUTION.search(fold(line))), None)
+        # Bỏ dấu và không phân biệt hoa/thường; bằng cấp cụ thể được ưu tiên hơn tên trường.
         degree = next((canonical for pattern, canonical in DEGREES if re.search(fold(pattern), fold(block), re.I)), None)
+        if degree is None:
+            degree = next((level for pattern, level in EDUCATION_LEVEL_KEYWORDS
+                           if re.search(pattern, fold(block))), None)
         field = None
         labeled = re.search(r"(?:major|field|chuyên ngành|chuyen nganh)\s*:\s*([^\n|]+)", block, re.I)
         if labeled:

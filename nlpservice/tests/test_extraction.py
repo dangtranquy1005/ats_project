@@ -19,15 +19,64 @@ def test_bilingual_degrees(degree,expected):
     from app.extraction import extract_educations
     assert extract_educations(f'Example University\n{degree}\nGraduated: 2021')[0].degree == expected
 
-def test_university_name_is_not_evidence_of_a_degree():
+@pytest.mark.parametrize('school,expected', [
+    ('Example University', 'University'), ('EXAMPLE UNIVERSITY', 'University'),
+    ('Trường Đại học Bách khoa', 'University'), ('truong dai hoc bach khoa', 'University'),
+    ('Example College', 'College'), ('EXAMPLE COLLEGE', 'College'),
+    ('Trường Cao đẳng Kỹ thuật', 'Associate'), ('truong cao dang ky thuat', 'Associate'),
+])
+def test_education_keywords_supply_a_level_when_degree_is_missing(school, expected):
     from app.extraction import extract_educations
-    assert extract_educations('Example University\nMajor: Computer Science')[0].degree is None
+    source = f'{school}\nMajor: Computer Science'
+    result = extract_educations(source)[0]
+    assert result.degree == expected
+    assert result.institution == school
+    assert result.sourceText == source
+
+
+def test_explicit_bachelor_at_a_college_takes_priority_over_school_type():
+    from app.extraction import extract_educations
+    assert extract_educations('Example College\nBachelor of Science')[0].degree == 'Bachelor'
+
+
+def test_school_keywords_require_word_boundaries():
+    from app.extraction import extract_educations
+    result = extract_educations('UniversityX collegemate\nMajor: Computer Science')[0]
+    assert result.degree is None
+    assert result.institution is None
 
 
 @pytest.fixture
 def client():
     with TestClient(create_app("rules")) as instance:
         yield instance
+
+
+@pytest.mark.parametrize('heading,school,expected', [
+    ('HỌC VẤN', 'Đại học Bách khoa', 'University'),
+    ('hoc van', 'DAI HOC Bach Khoa', 'University'),
+    ('EDUCATION', 'Example University', 'University'),
+    ('Education', 'Example College', 'College'),
+])
+def test_api_extracts_school_only_education(client, heading, school, expected):
+    response = client.post('/nlp/extract', json={
+        'text': f'Nguyen Van An\nan@example.com\n{heading}\n{school}\nMajor: Computer Science',
+        'skillDictionary': [],
+    })
+    assert response.status_code == 200
+    result = response.json()
+    assert result['educations'][0]['degree'] == expected
+    assert result['educations'][0]['institution'] == school
+    assert json.loads(result['rawNlpResult'])['educations'] == result['educations']
+
+
+def test_api_does_not_treat_university_in_work_experience_as_education(client):
+    response = client.post('/nlp/extract', json={
+        'text': 'Jane Doe\nExperience\nDeveloper | Example University 2020 - 2023\nBuilt a college website',
+        'skillDictionary': [],
+    })
+    assert response.status_code == 200
+    assert response.json()['educations'] == []
 
 
 def test_english_demo_and_java_compatibility(client):

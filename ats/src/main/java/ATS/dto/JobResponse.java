@@ -16,6 +16,7 @@ import java.util.List;
 public class JobResponse {
     private Integer minExperienceYears;
     private String educationRequirements;
+    private boolean allowInProgressEducation;
     private Long jobId;
     private String title;
     private String description;

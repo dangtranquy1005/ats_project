@@ -77,6 +77,7 @@ export const AppProvider = ({ children }) => {
     id: j.jobId, code: `#JD-${j.jobId}`, title: j.title, status: j.status,
     description: j.description || '', minExp: j.minExperienceYears ?? 0,
     education: j.educationRequirements || '', requiredSkills: j.requiredSkills || [],
+    allowInProgressEducation: Boolean(j.allowInProgressEducation),
     skills: (j.requiredSkills || []).map(s => s.skillName), totalCv: j.totalApplications ?? 0,
     createdAt: j.createdAt?.split('T')[0] || '', scoringConfig: config,
   });

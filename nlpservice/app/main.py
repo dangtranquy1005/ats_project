@@ -13,7 +13,7 @@ from app.schemas import DictionarySkill, ExtractRequest, ExtractResponse, valida
 from app.skills import match_skills, unknown_skills
 
 logger = logging.getLogger(__name__)
-VERSION = "ats-nlp-1.0"
+VERSION = "ats-nlp-1.1"
 ROOT = Path(__file__).resolve().parent.parent
 
 

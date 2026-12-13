@@ -33,6 +33,10 @@ public class Job {
     @Column(columnDefinition = "TEXT")
     private String educationRequirements;
 
+    // Mặc định yêu cầu đã tốt nghiệp, kể cả các JD tạo trước khi có lựa chọn này.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean allowInProgressEducation;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private JobStatus status = JobStatus.OPEN;

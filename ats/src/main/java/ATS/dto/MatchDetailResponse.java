@@ -35,6 +35,7 @@ public class MatchDetailResponse {
     private Double experienceYears;
     private Integer requiredExperienceYears;
     private String educationRequirements;
+    private Boolean allowInProgressEducation;
 
     public record Weights(double skill, double cosine, double education) {}
     public record SkillBreakdown(Long skillId, String skillName, boolean mandatory, double weight, boolean matched) {}

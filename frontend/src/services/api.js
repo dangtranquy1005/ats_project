@@ -39,6 +39,7 @@ const jobPayload = data => ({
   description: data.description,
   minExperienceYears: Number(data.minExp),
   educationRequirements: data.education || null,
+  allowInProgressEducation: Boolean(data.allowInProgressEducation),
   requiredSkills: data.requiredSkills.map(({ skillId, mandatory, weight }) => ({ skillId, mandatory, weight: Number(weight) })),
 });
 
