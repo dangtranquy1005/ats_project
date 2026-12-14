@@ -9,7 +9,9 @@ import {REVIEW_STATES} from '../../services/reviewPresentation';
 
 const defaults={query:'',passed:'',reviewStatus:'',minScore:'',maxScore:'',sortBy:'OVERALL_SCORE',sortOrder:'DESC'};
 export default function RankingScreen(){
-  const {activeJob,activeJobId,scoreRevision,reviewRevision,scoresChanged,openScoreReport,updateJobCvCount,switchTab}=useApp();
+  const {activeJob,activeJobId,scoreRevision,reviewRevision,scoresChanged,openScoreReport,updateJobCvCount,switchTab,can}=useApp();
+  const canRescore = can('SCORING_RUN');
+  const canExport = can('SCORING_EXPORT');
   const ranking=useRanking(activeJobId,scoreRevision,updateJobCvCount,reviewRevision);
   const [form,setForm]=useState(defaults);
   const [formError,setFormError]=useState('');
@@ -46,7 +48,7 @@ export default function RankingScreen(){
   if(!activeJob)return <div id="screen-ranking" className="h-full overflow-auto"><JobSelector context="ranking"/></div>;
   return <div id="screen-ranking" className="h-full overflow-auto flex flex-col gap-4">
     <JobSelector context="ranking" disabled={busy||exporting}/>
-    <div className="bg-white border rounded-xl p-5 flex justify-between items-center gap-3 flex-wrap"><div><h1 className="font-bold text-lg">Xếp hạng ứng viên</h1><p className="text-sm text-slate-500 mt-1">{activeJob.title} · tự động chấm điểm · thang điểm 100</p></div><div className="flex gap-2"><button className={button} disabled={busy||ranking.loading} onClick={ranking.refresh}>Tải lại bảng</button><button className={button} disabled={busy||ranking.loading||exporting||Boolean(ranking.error)} onClick={exportCsv}>{exporting?'Đang xuất…':'Xuất toàn bộ kết quả lọc (CSV)'}</button><button disabled={busy||!activeJob.requiredSkills.length||!summary?.readyCvs} onClick={rescore} className="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white disabled:opacity-50">{busy?'Đang chấm điểm…':'Chấm lại ngay'}</button></div></div>
+    <div className="bg-white border rounded-xl p-5 flex justify-between items-center gap-3 flex-wrap"><div><h1 className="font-bold text-lg">Xếp hạng ứng viên</h1><p className="text-sm text-slate-500 mt-1">{activeJob.title} · tự động chấm điểm · thang điểm 100</p></div><div className="flex gap-2"><button className={button} disabled={busy||ranking.loading} onClick={ranking.refresh}>Tải lại bảng</button>{canExport && <button className={button} disabled={busy||ranking.loading||exporting||Boolean(ranking.error)} onClick={exportCsv}>{exporting?'Đang xuất…':'Xuất toàn bộ kết quả lọc (CSV)'}</button>}{canRescore && <button disabled={busy||!activeJob.requiredSkills.length||!summary?.readyCvs} onClick={rescore} className="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white disabled:opacity-50">{busy?'Đang chấm điểm…':'Chấm lại ngay'}</button>}</div></div>
     {!activeJob.requiredSkills.length && <p role="alert" className="p-3 rounded-lg bg-amber-50 text-amber-800 text-sm">JD cần ít nhất một kỹ năng trước khi chấm điểm. <button onClick={()=>switchTab('screen-jd')} className="underline">Sửa tiêu chí JD</button></p>}
     {summary && <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{[['Điểm còn hiệu lực',summary.currentCvs],['Đang chờ cập nhật điểm',needsRescore],['Đáp ứng / chưa đáp ứng',`${summary.passedCvs} / ${summary.hardFailedCvs}`],['Đang chờ / xử lý / cần thử lại',`${summary.pendingCvs} / ${summary.parsingCvs} / ${summary.parseFailedCvs}`]].map(([label,value])=><div key={label} className="bg-white border rounded-xl p-4"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold mt-2">{value}</p></div>)}</div>}
     {needsRescore>0 && <p role="status" className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">{summary.unscoredCvs} CV chưa chấm, {summary.staleCvs} CV cần cập nhật điểm theo tiêu chí mới. Hệ thống đang tự động chấm và cập nhật kết quả.</p>}

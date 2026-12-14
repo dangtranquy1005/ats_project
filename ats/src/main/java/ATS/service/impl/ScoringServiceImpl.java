@@ -53,13 +53,13 @@ public class ScoringServiceImpl implements ScoringService {
     public RescoreResult rescore(Long jobId, Long userId) {
         // Kiểm tra quyền sở hữu và khóa JD trong lượt chấm.
         // Các API sửa tiêu chí cũng khóa cùng dòng JD, nên tiêu chí được giữ nhất quán.
-        Job job = jobs.findOwnedForUpdate(jobId, userId).orElseThrow(this::notFound);
+        Job job = (userId == null ? jobs.findForUpdate(jobId) : jobs.findOwnedForUpdate(jobId, userId)).orElseThrow(this::notFound);
         return score(job, false);
     }
 
     @Override
     public RescoreResult scorePending(Long jobId, Long userId) {
-        Job job = jobs.findOwnedForUpdate(jobId, userId).orElseThrow(this::notFound);
+        Job job = (userId == null ? jobs.findForUpdate(jobId) : jobs.findOwnedForUpdate(jobId, userId)).orElseThrow(this::notFound);
         if (job.getStatus() != ATS.enums.JobStatus.OPEN) {
             return RescoreResult.builder().jobId(jobId).totalCvs(0).updatedCvs(0).failedCvs(0).message("JD đã đóng").build();
         }
@@ -310,7 +310,7 @@ public class ScoringServiceImpl implements ScoringService {
     @Transactional(readOnly = true)
     public MatchDetailResponse getMatchDetail(Long cvId, Long userId) {
         // Truy vấn kiểm tra CV thuộc người dùng. Kết quả cũ hoặc bị vô hiệu hóa cần chấm lại.
-        MatchResult result = results.findDetail(cvId, userId).orElseThrow(this::notFound);
+        MatchResult result = (userId == null ? results.findDetailByCvId(cvId) : results.findDetail(cvId, userId)).orElseThrow(this::notFound);
         if (!current(result)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Kết quả cũ cần được chấm lại");
         }
@@ -327,7 +327,7 @@ public class ScoringServiceImpl implements ScoringService {
     @Transactional(readOnly = true)
     public PageResponse<RankingItem> getRanking(Long jobId, Long userId, RankingFilter filter, Pageable pageable) {
         // Kiểm tra quyền trước khi đọc điểm của JD.
-        jobs.findByJobIdAndUserId(jobId, userId).orElseThrow(this::notFound);
+        (userId == null ? jobs.findById(jobId) : jobs.findByJobIdAndUserId(jobId, userId)).orElseThrow(this::notFound);
         RankingFilter options = filter == null ? new RankingFilter() : filter;
         if (options.getQuery() != null && options.getQuery().length() > 255) {
             throw badRequest("Từ khóa tìm kiếm tối đa 255 ký tự");
@@ -404,7 +404,7 @@ public class ScoringServiceImpl implements ScoringService {
     @Override
     @Transactional(readOnly = true)
     public ScoringStatusResponse getScoringStatus(Long jobId, Long userId) {
-        Job job = jobs.findByJobIdAndUserId(jobId, userId).orElseThrow(this::notFound);
+        Job job = (userId == null ? jobs.findById(jobId) : jobs.findByJobIdAndUserId(jobId, userId)).orElseThrow(this::notFound);
         int ready = 0, valid = 0, unscored = 0, stale = 0, pending = 0, parsing = 0, failed = 0, passed = 0;
         for (CVs cv : job.getCvs()) {
             if (cv.getStatus() == CVStatus.PENDING) pending++;

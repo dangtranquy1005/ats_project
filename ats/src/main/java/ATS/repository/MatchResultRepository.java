@@ -40,6 +40,9 @@ public interface MatchResultRepository extends JpaRepository<MatchResult, Long> 
             @Param("maxScore") Double maxScore,
             Pageable pageable);
 
+    @Query("SELECT m FROM MatchResult m WHERE m.cv.cvId = :cvId")
+    Optional<MatchResult> findDetailByCvId(@Param("cvId") Long cvId);
+
     /**
      * Get match detail for a specific CV belonging to a user
      */

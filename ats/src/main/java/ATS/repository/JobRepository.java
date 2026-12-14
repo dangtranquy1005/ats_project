@@ -23,6 +23,10 @@ public interface JobRepository extends JpaRepository<Job, Long> {
             + "OR m.detailsJson IS NULL OR TRIM(m.detailsJson) = '') ORDER BY j.jobId")
     java.util.List<ScoringTarget> findJobsNeedingScoring(@Param("version") String version, @Param("afterJobId") Long afterJobId, Pageable pageable);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT j FROM Job j WHERE j.jobId = :jobId")
+    Optional<Job> findForUpdate(@Param("jobId") Long jobId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT j FROM Job j WHERE j.jobId = :jobId AND j.user.id = :userId")
     Optional<Job> findOwnedForUpdate(@Param("jobId") Long jobId, @Param("userId") Long userId);
     Optional<Job> findByJobIdAndUserId(Long jobId, Long userId);

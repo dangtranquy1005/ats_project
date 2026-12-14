@@ -11,6 +11,7 @@ import UploadScreen from './components/screens/UploadScreen';
 import RankingScreen from './components/screens/RankingScreen';
 import ReportScreen from './components/screens/ReportScreen';
 import SkillsScreen from './components/screens/SkillsScreen';
+import AdminUsersScreen from './components/screens/AdminUsersScreen';
 import AccountScreen from './components/screens/AccountScreen';
 import ErrorsScreen from './components/screens/ErrorsScreen';
 
@@ -21,7 +22,7 @@ import ModalSkillPick from './components/modals/ModalSkillPick';
 import ModalConfirm from './components/modals/ModalConfirm';
 
 export default function App() {
-  const { activeScreen, isAuthenticated, authLoading, activeJobId, scoreReport, scoreRevision } = useApp();
+  const { activeScreen, isAuthenticated, authLoading, activeJobId, scoreReport, can, switchTab } = useApp();
   const isAuth = !isAuthenticated || activeScreen === 'screen-auth';
   if (authLoading) return <div className="h-screen flex items-center justify-center text-slate-600">Đang xác thực phiên đăng nhập…</div>;
 
@@ -51,6 +52,10 @@ export default function App() {
                 {activeScreen === 'screen-ranking' && <RankingScreen key={activeJobId ?? 'no-job'} />}
                 {activeScreen === 'screen-report' && <ReportScreen key={`${activeJobId}:${scoreReport?.cvId}`} />}
                 {activeScreen === 'screen-skills' && <SkillsScreen />}
+                {activeScreen === 'screen-users' && (can('USER_MANAGE')
+                  ? <AdminUsersScreen />
+                  : <div className="bg-white border rounded-xl p-8 text-center space-y-3"><h2 className="font-bold text-lg text-rose-700">403 · Không có quyền truy cập</h2><p className="text-sm text-slate-500">Chỉ quản trị viên mới có thể truy cập quản lý người dùng.</p><button onClick={() => switchTab('screen-jd')} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Về trang chính</button></div>)}
+                {activeScreen === 'screen-forbidden' && <div className="bg-white border rounded-xl p-8 text-center space-y-3"><h2 className="font-bold text-lg text-rose-700">403 · Không có quyền truy cập</h2><p className="text-sm text-slate-500">Tài khoản của bạn không được cấp quyền sử dụng chức năng này.</p><button onClick={() => switchTab('screen-jd')} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Về trang chính</button></div>}
                 {activeScreen === 'screen-account' && <AccountScreen />}
                 {activeScreen === 'screen-errors' && <ErrorsScreen />}
               </main>

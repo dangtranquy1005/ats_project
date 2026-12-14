@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController @RequiredArgsConstructor
 @RequestMapping("/api/v1/unknown-skills")
-@PreAuthorize("hasAuthority('ADMIN')")
+@PreAuthorize("hasAuthority('SKILL_MANAGE')")
 public class UnknownSkillController {
     private final UnknownSkillQuery query;
     @GetMapping

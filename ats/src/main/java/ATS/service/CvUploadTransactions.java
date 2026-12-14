@@ -39,7 +39,7 @@ public class CvUploadTransactions {
         if (ticket.getCleanupToken() != null || ticket.getEligibleAt().isBefore(LocalDateTime.now())) {
             throw new IllegalStateException("Phiên upload đã hết hạn, vui lòng thử lại");
         }
-        Job job = jobs.findOwnedForUpdate(jobId, userId).orElseThrow(this::notFound);
+        Job job = (userId == null ? jobs.findForUpdate(jobId) : jobs.findOwnedForUpdate(jobId, userId)).orElseThrow(this::notFound);
         if (job.getStatus() != ATS.enums.JobStatus.OPEN) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "JD đã đóng, không thể nhận thêm CV");
         }
@@ -113,7 +113,7 @@ public class CvUploadTransactions {
 
     public CvStatusResponse retry(Long id, Long userId) {
         CVs cv = cvs.findLocked(id).orElseThrow(this::notFound);
-        if (cv.getJob().getUser().getId() != userId.longValue()) {
+        if (userId != null && cv.getJob().getUser().getId() != userId.longValue()) {
             throw notFound();
         }
         if (cv.getStatus() != CVStatus.PARSED_FAILED) {
@@ -132,13 +132,13 @@ public class CvUploadTransactions {
 
     @Transactional(readOnly = true)
     public CvStatusResponse getStatus(Long id, Long userId) {
-        return status(cvs.findOwned(id, userId).orElseThrow(this::notFound));
+        return status((userId == null ? cvs.findById(id) : cvs.findOwned(id, userId)).orElseThrow(this::notFound));
     }
 
     /** Khóa theo cùng thứ tự JD -> CV như chấm điểm; ticket và xóa DB commit cùng nhau. */
     public String deleteCv(Long id, Long userId) {
-        Long jobId = cvs.findOwnedJobId(id, userId).orElseThrow(this::notFound);
-        jobs.findOwnedForUpdate(jobId, userId).orElseThrow(this::notFound);
+        Long jobId = (userId == null ? cvs.findJobIdByCvId(id) : cvs.findOwnedJobId(id, userId)).orElseThrow(this::notFound);
+        (userId == null ? jobs.findForUpdate(jobId) : jobs.findOwnedForUpdate(jobId, userId)).orElseThrow(this::notFound);
         CVs cv = cvs.findLocked(id).orElseThrow(this::notFound);
         if (cv.getStatus() == CVStatus.PARSING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "CV đang xử lý, hãy chờ hoàn tất trước khi xóa");

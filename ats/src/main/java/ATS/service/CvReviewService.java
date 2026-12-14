@@ -23,7 +23,7 @@ public class CvReviewService {
 
     @Transactional(readOnly = true)
     public CvReviewResponse get(Long id, Long userId) {
-        return response(cvs.findOwned(id, userId).orElseThrow(this::notFound));
+        return response((userId == null ? cvs.findById(id) : cvs.findOwned(id, userId)).orElseThrow(this::notFound));
     }
 
     public CvReviewResponse save(Long id, Long userId, CvReviewRequest request) {
@@ -31,9 +31,9 @@ public class CvReviewService {
                 || request.expectedVersion() == null || request.expectedVersion() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đánh giá không hợp lệ hoặc ghi chú vượt quá 5.000 ký tự");
         }
-        Long jobId = cvs.findOwnedJobId(id, userId).orElseThrow(this::notFound);
+        Long jobId = (userId == null ? cvs.findJobIdByCvId(id) : cvs.findOwnedJobId(id, userId)).orElseThrow(this::notFound);
         // Dùng cùng thứ tự khóa với chấm điểm: JD trước, CV sau.
-        var job = jobs.findOwnedForUpdate(jobId, userId).orElseThrow(this::notFound);
+        var job = (userId == null ? jobs.findForUpdate(jobId) : jobs.findOwnedForUpdate(jobId, userId)).orElseThrow(this::notFound);
         if (job.getStatus() != JobStatus.OPEN) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Vị trí này đã đóng. Không thể cập nhật đánh giá");
         }

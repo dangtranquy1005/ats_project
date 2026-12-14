@@ -5,6 +5,8 @@ import ATS.dto.LoginResponse;
 import ATS.dto.UserDto;
 import ATS.dto.UserProfileResponse;
 import ATS.entities.User;
+import ATS.enums.Role;
+import ATS.enums.UserStatus;
 import ATS.exceptionresponse.BaseResponse;
 import ATS.security.TokenProvider;
 import ATS.service.UserService;
@@ -87,8 +89,10 @@ public class UserController {
         if (user == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
+        Role role = user.getRole() == null ? Role.RECRUITER : user.getRole();
+        UserStatus status = user.getUserStatus() == null ? UserStatus.ACTIVE : user.getUserStatus();
         return ResponseEntity.ok(BaseResponse.ok(new UserProfileResponse(
-                user.getId(), user.getFullName(), user.getEmail(), user.getRole()), null));
+                user.getId(), user.getFullName(), user.getEmail(), role, status, role.getPermissionNames()), null));
     }
 
    private UserDto convert(User user) {

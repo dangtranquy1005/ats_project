@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>04 - Tải lên & Hàng đợi CV | AutoScreen ATS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="p-6 flex items-center justify-center min-h-screen text-slate-800">
+
+  <!-- Artboard Frame: 1600x900 -->
+  <div class="w-[1600px] h-[900px] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+    
+    <!-- Top Navigation Bar -->
+    <header class="h-16 px-6 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <i class="fa-solid fa-file-shield text-base"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-base tracking-tight text-slate-900">AutoScreen</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 uppercase">ATS AI</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Hệ thống lọc & sàng lọc ứng viên tự động</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <i class="fa-solid fa-briefcase text-slate-400 text-xs"></i>
+          <span class="text-xs text-slate-500 font-medium">Vị trí:</span>
+          <span class="text-xs font-bold text-slate-800">Senior Java Backend Engineer</span>
+          <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">OPEN</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">AD</div>
+        <div class="text-left">
+          <p class="text-xs font-bold text-slate-800 leading-tight">Admin Recruiter</p>
+          <p class="text-[10px] text-slate-400">admin@company.com</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Workspace -->
+    <div class="flex-1 flex overflow-hidden">
+      
+      <!-- Left Sidebar -->
+      <aside class="w-64 bg-slate-50/80 border-r border-slate-200 flex flex-col justify-between shrink-0 p-4">
+        <nav class="space-y-1.5">
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Quy trình tuyển dụng</p>
+          
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900 transition-colors">
+            <i class="fa-solid fa-file-invoice text-slate-400 w-4 text-center"></i>
+            <span>1. Tiêu chí tuyển dụng (JD)</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm shadow-blue-500/20">
+            <i class="fa-solid fa-cloud-arrow-up text-white w-4 text-center"></i>
+            <span>2. Tải lên & Xử lý CV</span>
+            <span class="ml-auto px-1.5 py-0.5 rounded text-[10px] bg-blue-500/40 text-white font-bold">15</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900 transition-colors">
+            <i class="fa-solid fa-ranking-star text-slate-400 w-4 text-center"></i>
+            <span>3. Xếp hạng ứng viên</span>
+          </a>
+
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900 transition-colors">
+            <i class="fa-solid fa-user-check text-slate-400 w-4 text-center"></i>
+            <span>4. Đối soát hồ sơ chi tiết</span>
+          </a>
+
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-6 mb-2">Quản trị hệ thống</p>
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900 transition-colors">
+            <i class="fa-solid fa-book-bookmark text-slate-400 w-4 text-center"></i>
+            <span>Từ điển kỹ năng</span>
+          </a>
+        </nav>
+      </aside>
+
+      <!-- Center Content: Dropzone + Real-time Queue -->
+      <div class="flex-1 p-8 overflow-y-auto grid grid-cols-12 gap-8">
+        
+        <!-- Left 5 cols: Dropzone & Upload Action -->
+        <div class="col-span-5 space-y-5">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">Tiếp nhận Hồ sơ Ứng viên</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Tải lên hàng loạt hồ sơ để hệ thống tự động bóc tách & xếp hạng</p>
+          </div>
+
+          <!-- Drag and drop box -->
+          <div class="border-2 border-dashed border-blue-300 rounded-3xl p-10 bg-blue-50/40 text-center hover:bg-blue-50/70 transition-all cursor-pointer space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-2xl shadow-inner">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <div class="space-y-1">
+              <p class="text-sm font-bold text-slate-900">Kéo thả file CV PDF vào đây</p>
+              <p class="text-xs text-slate-500">hoặc <span class="text-blue-600 font-bold underline">chọn tệp từ máy tính</span></p>
+            </div>
+            <div class="pt-2 border-t border-blue-200/50 text-[11px] text-slate-400 space-y-1">
+              <p>• Hỗ trợ định dạng PDF tiêu chuẩn</p>
+              <p>• Tối đa 50 hồ sơ / lượt tải lên (tối đa 10 MB / file)</p>
+            </div>
+          </div>
+
+          <!-- Mini Upload Instruction Card -->
+          <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+              <i class="fa-solid fa-shield-halved text-blue-600"></i> Quy trình tiếp nhận an toàn
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              File gốc được lưu an toàn tại MinIO Object Storage. Apache PDFBox trích xuất văn bản thô, sau đó gửi qua NLP Service phân tích thực thể không lưu trữ trái phép.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right 7 cols: Live Processing Queue -->
+        <div class="col-span-7 space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Hàng đợi xử lý thời gian thực</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Tiến độ phân tích qua NLP Service (Port 8000)</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Polling mỗi 3s
+            </span>
+          </div>
+
+          <!-- Queue Table -->
+          <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-xs">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200 font-semibold">
+                <tr>
+                  <th class="py-3 px-4">Tên file</th>
+                  <th class="py-3 px-4">Dung lượng</th>
+                  <th class="py-3 px-4 text-center">Trạng thái xử lý</th>
+                  <th class="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 font-medium">
+                
+                <tr>
+                  <td class="py-3.5 px-4 flex items-center gap-2.5">
+                    <i class="fa-regular fa-file-pdf text-rose-500 text-base"></i>
+                    <div>
+                      <p class="font-bold text-slate-800">NguyenVanAn_CV.pdf</p>
+                      <p class="text-[10px] text-slate-400">#CV-0029 • 1 phút trước</p>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-500 font-mono">1.2 MB</td>
+                  <td class="py-3.5 px-4 text-center">
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
+                      <i class="fa-solid fa-check text-[10px]"></i> PARSED (XONG)
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <button class="text-blue-600 font-bold hover:underline">Chi tiết NLP</button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-3.5 px-4 flex items-center gap-2.5">
+                    <i class="fa-regular fa-file-pdf text-rose-500 text-base"></i>
+                    <div>
+                      <p class="font-bold text-slate-800">TranThiMai_CV.pdf</p>
+                      <p class="text-[10px] text-slate-400">#CV-0014 • 30 giây trước</p>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-500 font-mono">850 KB</td>
+                  <td class="py-3.5 px-4 text-center">
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 inline-flex items-center gap-1 animate-pulse">
+                      <i class="fa-solid fa-spinner fa-spin text-[10px]"></i> PARSING (ĐANG CHẠY)
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right text-slate-400">
+                    Đang xử lý...
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-3.5 px-4 flex items-center gap-2.5">
+                    <i class="fa-regular fa-file-pdf text-rose-500 text-base"></i>
+                    <div>
+                      <p class="font-bold text-slate-800">LeHoangNam_Backend.pdf</p>
+                      <p class="text-[10px] text-slate-400">#CV-0033 • Vừa tải lên</p>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-500 font-mono">2.1 MB</td>
+                  <td class="py-3.5 px-4 text-center">
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                      PENDING (HÀNG ĐỢI #3)
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right text-slate-400">
+                    Chờ tới lượt
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-3.5 px-4 flex items-center gap-2.5">
+                    <i class="fa-regular fa-file-pdf text-rose-500 text-base"></i>
+                    <div>
+                      <p class="font-bold text-slate-800">Error_Scan_Format.pdf</p>
+                      <p class="text-[10px] text-slate-400">#CV-0008 • Thất bại</p>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-500 font-mono">4.5 MB</td>
+                  <td class="py-3.5 px-4 text-center">
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 inline-flex items-center gap-1">
+                      <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> PARSED_FAILED
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <button class="text-rose-600 font-bold hover:underline">Thử lại</button>
+                  </td>
+                </tr>
+
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</body>
+</html>

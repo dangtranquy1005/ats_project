@@ -8,7 +8,9 @@ import ReviewBadge from '../ReviewBadge';
 import JobSelector from '../JobSelector';
 
 export default function UploadScreen() {
-  const { activeJob, activeJobId, updateJobCvCount, openModal, showToast, switchTab, openScoreReport } = useApp();
+  const { activeJob, activeJobId, updateJobCvCount, openModal, showToast, switchTab, openScoreReport, can } = useApp();
+  const canUploadPermission = can('CV_UPLOAD');
+  const canDeletePermission = can('CV_DELETE');
   const queue = useCvQueue(activeJobId, updateJobCvCount, activeJob?.status === 'OPEN' && Boolean(activeJob?.requiredSkills.length));
   const fileInput = useRef(null);
   const uploadingRef = useRef(false);
@@ -19,7 +21,7 @@ export default function UploadScreen() {
   const [uploadError, setUploadError] = useState('');
   const [busyIds, setBusyIds] = useState([]);
   const [detailId, setDetailId] = useState(null);
-  const canUpload = activeJob?.status === 'OPEN' && !uploading;
+  const canUpload = canUploadPermission && activeJob?.status === 'OPEN' && !uploading;
   const counts = queue.statusCounts;
   const total = Object.values(counts).reduce((n, count) => n + count, 0);
   const completed = (counts.PARSED || 0) + (counts.SCORED || 0) + (counts.REVIEWED || 0);
@@ -104,12 +106,12 @@ export default function UploadScreen() {
     <div className="bg-white border rounded-xl p-5 space-y-3 shrink-0">
       <div className="flex items-center justify-between gap-3"><div><h1 className="font-bold text-lg">Tải lên &amp; Xử lý CV</h1><p className="text-sm text-slate-500">{activeJob.title} · Tải hồ sơ và theo dõi quá trình đọc thông tin</p></div><button className={button} disabled={queue.loading} onClick={queue.refresh}>Tải lại danh sách</button></div>
       {activeJob.status !== 'OPEN' && <p role="alert" className="bg-amber-50 text-amber-800 p-3 rounded-lg text-sm">JD đã đóng. Hãy mở JD để nhận thêm CV; vẫn có thể xem hoặc thử lại hồ sơ cũ.</p>}
-      <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (canUpload) upload(e.dataTransfer.files); }} className={`p-6 border-2 border-dashed rounded-xl text-center ${canUpload ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-slate-50'}`}>
+      {canUploadPermission ? <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (canUpload) upload(e.dataTransfer.files); }} className={`p-6 border-2 border-dashed rounded-xl text-center ${canUpload ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-slate-50'}`}>
         <input aria-label="Chọn tệp CV PDF" ref={fileInput} type="file" multiple accept=".pdf,application/pdf" disabled={!canUpload} className="hidden" onChange={e => { const files = Array.from(e.target.files || []); e.target.value=''; upload(files); }} />
         <button disabled={!canUpload} onClick={() => fileInput.current?.click()} className="px-4 py-2 bg-blue-600 text-white font-semibold text-sm rounded-lg disabled:opacity-50">{uploading ? 'Đang tải lên…' : 'Chọn tệp PDF'}</button>
         <p className="text-xs text-slate-500 mt-3">Kéo thả hoặc chọn tối đa 50 file/lượt · 10 MB/file · gửi lần lượt từng file.</p>
         {uploading && <p role="status" className="text-sm text-blue-700 mt-2">{progress} · Giữ màn hình này mở đến khi gửi xong.</p>}
-      </div>
+      </div> : <p className="bg-blue-50 text-blue-800 border border-blue-200 p-3 rounded-lg text-sm">Bạn có quyền xem và tải PDF gốc; tài khoản không có quyền tải lên hoặc xóa CV.</p>}
       {uploadError && <p role="alert" className="text-sm text-rose-700 bg-rose-50 p-3 rounded-lg">{uploadError}</p>}
       {receipts.length > 0 && <div className="text-xs border rounded-lg max-h-40 overflow-auto divide-y">{receipts.map(r => <p key={r.key} className={`p-2 ${r.state === 'accepted' ? 'text-emerald-700' : r.error ? 'text-rose-700' : 'text-slate-600'}`}>{r.filename} · {r.state === 'accepted' ? `Đã tiếp nhận · CV #${r.cvId}` : r.state === 'uploading' ? 'Đang gửi' : r.state === 'waiting' ? 'Chờ gửi' : r.state === 'unknown' ? 'Chưa xác nhận' : r.state === 'cancelled' ? 'Chưa gửi' : 'Bị từ chối'}{r.error && ` · ${r.error}`}</p>)}</div>}
     </div>
@@ -124,8 +126,8 @@ export default function UploadScreen() {
         <ReviewBadge status={cv.reviewStatus}/>
         <p className={`text-sm select-text ${cv.status === 'PARSED_FAILED' ? 'text-rose-700' : 'text-slate-500'}`}>{cvStage(cv)}</p>
         <div className="flex gap-2 flex-wrap"><button className={button} disabled={busyIds.includes(cv.cvId)} onClick={() => openScoreReport(cv.cvId,'screen-upload')}>Xem &amp; đánh giá</button><button className={button} onClick={() => setDetailId(cv.cvId)}>Thông tin CV</button><button className={button} disabled={busyIds.includes(cv.cvId)} onClick={() => operation(cv,'download')}>Tải PDF gốc</button>
-          {cv.status === 'PARSED_FAILED' && <button className={button} disabled={busyIds.includes(cv.cvId)} onClick={() => operation(cv,'retry')}>Thử lại</button>}
-          <button className={`${button} text-rose-600`} disabled={busyIds.includes(cv.cvId) || cv.status === 'PARSING'} title={cv.status === 'PARSING' ? 'Chờ CV xử lý xong trước khi xóa' : 'Xóa hồ sơ và PDF gốc'} onClick={() => openModal('confirm', { title:'Xóa CV?', body:`Bạn có muốn xóa hồ sơ "${cv.filename}" không?`, okText:'Xóa CV', onConfirm:() => operation(cv,'delete') })}>Xóa CV</button>
+          {canUploadPermission && cv.status === 'PARSED_FAILED' && <button className={button} disabled={busyIds.includes(cv.cvId)} onClick={() => operation(cv,'retry')}>Thử lại</button>}
+          {canDeletePermission && <button className={`${button} text-rose-600`} disabled={busyIds.includes(cv.cvId) || cv.status === 'PARSING'} title={cv.status === 'PARSING' ? 'Chờ CV xử lý xong trước khi xóa' : 'Xóa hồ sơ và PDF gốc'} onClick={() => openModal('confirm', { title:'Xóa CV?', body:`Bạn có muốn xóa hồ sơ "${cv.filename}" không?`, okText:'Xóa CV', onConfirm:() => operation(cv,'delete') })}>Xóa CV</button>}
         </div>
       </article>)}</div>
       <div className="flex items-center justify-end gap-3 text-xs border-t pt-3"><span>{queue.totalElements} hồ sơ · Trang {queue.page + 1}/{Math.max(1,queue.totalPages)}</span><button className={button} disabled={queue.page === 0 || queue.loading} onClick={() => queue.setPage(p => p - 1)}>Trang trước</button><button className={button} disabled={queue.page + 1 >= queue.totalPages || queue.loading} onClick={() => queue.setPage(p => p + 1)}>Trang sau</button></div>

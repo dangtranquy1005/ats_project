@@ -1,16 +1,20 @@
 package ATS.service;
 
+import ATS.dto.JobRequest;
 import ATS.dto.JobSkillRequest;
 import ATS.dto.ScoringConfigRequest;
 import ATS.entities.Job;
 import ATS.entities.JobRequiredSkill;
 import ATS.entities.Skills;
+import ATS.entities.User;
 import ATS.repository.JobRepository;
 import ATS.repository.SkillRepository;
 import ATS.repository.UserRepository;
 import ATS.service.impl.JobServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,6 +27,7 @@ import static org.mockito.Mockito.*;
 class JobServiceImplTests {
     private JobRepository jobs;
     private SkillRepository skills;
+    private UserRepository users;
     private JobServiceImpl service;
     private Job job;
 
@@ -30,7 +35,8 @@ class JobServiceImplTests {
     void setUp() {
         jobs = mock(JobRepository.class);
         skills = mock(SkillRepository.class);
-        service = new JobServiceImpl(jobs, skills, mock(UserRepository.class));
+        users = mock(UserRepository.class);
+        service = new JobServiceImpl(jobs, skills, users);
         job = new Job();
         job.setJobId(10L);
         when(jobs.findByJobIdAndUserId(10L, 1L)).thenReturn(Optional.of(job));
@@ -53,14 +59,14 @@ class JobServiceImplTests {
     void deletingJobClosesItWithoutRemovingCvsOrScoresAndIsIdempotent() {
         ATS.entities.CVs cv = new ATS.entities.CVs();
         ATS.entities.MatchResult score = new ATS.entities.MatchResult();
-        score.setAlgorithmVersion("weighted-coverage-v1");
+        score.setAlgorithmVersion(ScoringService.ALGORITHM_VERSION);
         cv.setMatchResult(score); job.getCvs().add(cv);
         service.deleteJob(10L, 1L);
         service.deleteJob(10L, 1L);
         assertEquals(ATS.enums.JobStatus.CLOSED, job.getStatus());
         assertEquals(List.of(cv), job.getCvs());
         assertSame(score, cv.getMatchResult());
-        assertEquals("weighted-coverage-v1", score.getAlgorithmVersion());
+        assertEquals(ScoringService.ALGORITHM_VERSION, score.getAlgorithmVersion());
         verify(jobs, never()).delete(any(Job.class));
     }
 
@@ -84,7 +90,7 @@ class JobServiceImplTests {
     void changingWeightsInvalidatesExistingScore() {
         ATS.entities.CVs cv = new ATS.entities.CVs();
         ATS.entities.MatchResult result = new ATS.entities.MatchResult();
-        result.setAlgorithmVersion("weighted-coverage-v1");
+        result.setAlgorithmVersion(ScoringService.ALGORITHM_VERSION);
         cv.setMatchResult(result);
         job.getCvs().add(cv);
         service.updateConfig(10L, new ScoringConfigRequest(0.5, 0.3, 0.2, null, null), 1L);
@@ -118,5 +124,35 @@ class JobServiceImplTests {
         assertEquals(2.0, existing.getWeight());
         service.replaceRequiredSkills(10L, List.of(), 1L);
         assertTrue(job.getRequiredSkills().isEmpty());
+    }
+
+    @Test
+    void orgWideReadScopeAndValidationErrorsWorkCorrectly() {
+        User owner = new User();
+        owner.setId(1L);
+        when(users.findById(1L)).thenReturn(Optional.of(owner));
+        job.setUser(owner);
+        job.setTitle("Java Backend");
+        when(jobs.findById(10L)).thenReturn(Optional.of(job));
+        when(jobs.findAll(PageRequest.of(0, 10))).thenReturn(new PageImpl<>(List.of(job)));
+
+        assertEquals(1, service.listJobsByUserId(null, PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(1L, service.getJob(10L, null).getUserId());
+
+        JobRequest conflicting = JobRequest.builder()
+                .title("Title")
+                .requiredSkills(List.of(new JobSkillRequest(20L, true, 1.0)))
+                .requiredSkillIds(List.of(20L))
+                .build();
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.createJob(conflicting, 1L)).getStatusCode());
+
+        JobRequest negativeExp = JobRequest.builder().title("Title").minExperienceYears(-1).build();
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.updateJob(10L, negativeExp, 1L)).getStatusCode());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.replaceRequiredSkills(10L, List.of(
+                        new JobSkillRequest(20L, true, 0.0)), 1L)).getStatusCode());
     }
 }

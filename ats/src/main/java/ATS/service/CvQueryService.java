@@ -23,17 +23,20 @@ public class CvQueryService {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page >= 0, size trong [1, 100]");
         }
-        jobs.findByJobIdAndUserId(jobId, userId).orElseThrow(this::notFound);
-        var result = cvs.findQueue(jobId, userId, status, PageRequest.of(page, size));
+        (userId == null ? jobs.findById(jobId) : jobs.findByJobIdAndUserId(jobId, userId)).orElseThrow(this::notFound);
+        var result = userId == null
+                ? cvs.findQueueByJob(jobId, status, PageRequest.of(page, size))
+                : cvs.findQueue(jobId, userId, status, PageRequest.of(page, size));
         Map<String, Long> counts = new LinkedHashMap<>();
         for (CVStatus value : CVStatus.values()) counts.put(value.name(), 0L);
-        cvs.countQueue(jobId, userId).forEach(count -> counts.put(count.getStatus().name(), count.getTotal()));
+        (userId == null ? cvs.countQueueByJob(jobId) : cvs.countQueue(jobId, userId))
+                .forEach(count -> counts.put(count.getStatus().name(), count.getTotal()));
         return new CvQueueResponse(result.map(this::item).getContent(), page, size,
                 result.getTotalElements(), result.getTotalPages(), counts);
     }
 
     public CvExtractionDetail detail(Long id, Long userId) {
-        CVs cv = cvs.findOwned(id, userId).orElseThrow(this::notFound);
+        CVs cv = (userId == null ? cvs.findById(id) : cvs.findOwned(id, userId)).orElseThrow(this::notFound);
         return new CvExtractionDetail(item(cv), cv.getPhone(),
                 cv.getCvSkills().stream().map(s -> new CvExtractionDetail.Skill(s.getSkill().getSkillId(),
                         s.getSkill().getCanonicalName(), s.getMatchMethod())).toList(),
@@ -46,7 +49,7 @@ public class CvQueryService {
 
     public record StoredFile(String path, String filename) {}
     public StoredFile file(Long id, Long userId) {
-        CVs cv = cvs.findOwned(id, userId).orElseThrow(this::notFound);
+        CVs cv = (userId == null ? cvs.findById(id) : cvs.findOwned(id, userId)).orElseThrow(this::notFound);
         return new StoredFile(cv.getFilePath(), filename(cv));
     }
 

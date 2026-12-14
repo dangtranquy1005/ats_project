@@ -4,6 +4,7 @@ import ATS.dto.UserDto;
 
 import ATS.entities.User;
 import ATS.enums.Role;
+import ATS.enums.UserStatus;
 import ATS.repository.UserRepository;
 
 import ATS.service.UserService;
@@ -35,6 +36,7 @@ public class UserServiceImpl implements UserService {
         users.setFullName(userRequest.getFullname());
         users.setEmail(userRequest.getEmail());
         users.setRole(Role.RECRUITER);
+        users.setUserStatus(UserStatus.ACTIVE);
         // Mã hóa password trước khi lưu
         users.setPasswordHash(passwordEncoder.encode(userRequest.getPassword()));
         return userRepo.save(users);

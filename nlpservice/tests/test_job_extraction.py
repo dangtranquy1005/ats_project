@@ -1,4 +1,7 @@
+from fastapi.testclient import TestClient
+
 from app.job_extraction import extract_job
+from app.main import create_app
 from app.schemas import DictionarySkill
 
 DICTIONARY=[DictionarySkill(id=1,canonical='Java'),DictionarySkill(id=2,canonical='Spring Boot',aliases=['SpringBoot']),DictionarySkill(id=3,canonical='Docker'),DictionarySkill(id=4,canonical='C#')]
@@ -42,3 +45,28 @@ def test_no_requirement_and_conflicting_education_need_review():
     assert result['educationRequirements']=='NONE'
     result=extract_job('Java Developer\nBằng cấp: Đại học hoặc Cao đẳng',DICTIONARY)
     assert result['educationRequirements'] is None
+
+
+def test_extract_job_http_endpoint_success_and_validation():
+    with TestClient(create_app("rules")) as client:
+        ok = client.post("/nlp/extract-job", json={
+            "text": "Vị trí: Java Developer\nKinh nghiệm 2 năm\nJava, Docker",
+            "skillDictionary": [
+                {"id": 1, "canonical": "Java"},
+                {"id": 3, "canonical": "Docker"},
+            ],
+        })
+        assert ok.status_code == 200
+        body = ok.json()
+        assert body["title"] == "Java Developer"
+        assert body["minExperienceYears"] == 2
+        assert {s["skillId"] for s in body["requiredSkills"]} == {1, 3}
+
+        empty = client.post("/nlp/extract-job", json={"text": "   "})
+        assert empty.status_code == 422
+
+        dup = client.post("/nlp/extract-job", json={
+            "text": "Java",
+            "skillDictionary": [{"id": 1, "canonical": "Java"}, {"id": 2, "canonical": "java"}],
+        })
+        assert dup.status_code == 422

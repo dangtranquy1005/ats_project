@@ -28,12 +28,12 @@ public class JobServiceImpl implements JobService {
     private final UserRepository users;
 
     private Job owned(Long jobId, Long userId) {
-        return jobs.findByJobIdAndUserId(jobId, userId)
+        return (userId == null ? jobs.findById(jobId) : jobs.findByJobIdAndUserId(jobId, userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy JD"));
     }
 
     private Job ownedForUpdate(Long jobId, Long userId) {
-        return jobs.findOwnedForUpdate(jobId, userId)
+        return (userId == null ? jobs.findForUpdate(jobId) : jobs.findOwnedForUpdate(jobId, userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy JD"));
     }
 
@@ -57,7 +57,8 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(readOnly = true)
     public Page<JobSummaryResponse> listJobsByUserId(Long userId, Pageable pageable) {
-        return jobs.findByUserId(userId, pageable).map(job -> JobSummaryResponse.builder()
+        Page<Job> page = userId == null ? jobs.findAll(pageable) : jobs.findByUserId(userId, pageable);
+        return page.map(job -> JobSummaryResponse.builder()
                 .jobId(job.getJobId()).title(job.getTitle()).status(job.getStatus())
                 .createdAt(job.getCreatedAt()).totalApplications(job.getCvs().size()).build());
     }
@@ -69,7 +70,7 @@ public class JobServiceImpl implements JobService {
         return JobDetailResponse.builder().jobId(job.getJobId()).title(job.getTitle())
                 .description(job.getDescription()).minExperienceYears(job.getMinExperienceYears())
                 .educationRequirements(job.getEducationRequirements()).status(job.getStatus())
-                .userId(userId).createdAt(job.getCreatedAt()).updatedAt(job.getUpdatedAt())
+                .userId(job.getUser().getId()).createdAt(job.getCreatedAt()).updatedAt(job.getUpdatedAt())
                 .requiredSkills(skillResponses(job)).totalApplications(job.getCvs().size()).build();
     }
 

@@ -1,4 +1,7 @@
 import axios from 'axios';
+import { apiError } from './apiError';
+
+export { apiError };
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -24,15 +27,6 @@ api.interceptors.response.use(response => response, error => {
   }
   return Promise.reject(error);
 });
-
-export function apiError(error) {
-  if (!error.response) return 'Không kết nối được hệ thống. Vui lòng thử lại sau.';
-  const body = error.response.data;
-  return body?.error?.message || body?.message || body?.detail ||
-    ({ 401: 'Email hoặc mật khẩu không đúng, hoặc phiên đã hết hạn.', 403: 'Bạn không có quyền thực hiện thao tác này.',
-       404: 'Không tìm thấy dữ liệu thuộc tài khoản.', 409: 'Dữ liệu đã thay đổi hoặc đang được sử dụng. Hãy tải lại và kiểm tra.' }[error.response.status]) ||
-    `Yêu cầu thất bại (HTTP ${error.response.status}).`;
-}
 
 const jobPayload = data => ({
   title: data.title,
@@ -223,6 +217,24 @@ export const skillAPI = {
     const res = await api.delete(`/skills/${id}/aliases/${aliasId}`);
     return res.data;
   }
+};
+
+// 5. Quản trị người dùng & RBAC (AdminUserController.java: /api/v1/admin/users)
+export const adminUsersAPI = {
+  list: async ({ search = '', role = '', status = '', page = 0, size = 20, signal } = {}) =>
+    (await api.get('/admin/users', {
+      params: {
+        search,
+        role: role || undefined,
+        status: status || undefined,
+        page,
+        size,
+      },
+      signal,
+    })).data,
+  create: async (payload) => (await api.post('/admin/users', payload)).data,
+  updateRole: async (id, role) => (await api.patch(`/admin/users/${id}/role`, { role })).data,
+  updateStatus: async (id, status) => (await api.patch(`/admin/users/${id}/status`, { status })).data,
 };
 
 export default api;

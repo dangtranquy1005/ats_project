@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { authAPI, jobAPI, skillAPI, apiError } from '../services/api';
+import { canAccessScreen, hasPermission } from '../services/permissions';
 
 const AppContext = createContext();
 
@@ -181,8 +182,22 @@ export const AppProvider = ({ children }) => {
 
   const switchTab = (screenId) => {
     if (screenId === activeScreen) return;
-    requestNavigation(() => setActiveScreen(isAuthenticated ? screenId : 'screen-auth'));
+    requestNavigation(() => {
+      if (!isAuthenticated) {
+        setActiveScreen('screen-auth');
+        return;
+      }
+      if (!canAccessScreen(user, screenId)) {
+        showToast('Không có quyền truy cập', 'Tài khoản của bạn không có quyền mở mục này.', 'error');
+        setActiveScreen('screen-forbidden');
+        return;
+      }
+      setActiveScreen(screenId);
+    });
   };
+
+  const can = useCallback((permission) => hasPermission(user, permission), [user]);
+  const hasRole = useCallback((...roles) => roles.includes(user?.role), [user]);
 
   const login = async (email, password, remember = true) => {
     try {
@@ -320,6 +335,8 @@ export const AppProvider = ({ children }) => {
         switchTab,
         user,
         setUser,
+        can,
+        hasRole,
         token,
         isAuthenticated,
         authLoading, authError, retrySession: () => setAuthAttempt(n => n + 1),

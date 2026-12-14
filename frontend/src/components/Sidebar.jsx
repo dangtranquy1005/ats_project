@@ -1,8 +1,9 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { ROLE_LABELS } from '../services/permissions';
 
 export default function Sidebar() {
-  const { activeScreen, switchTab, user, logout, jobs, scoreReport } = useApp();
+  const { activeScreen, switchTab, user, can, logout, jobs, scoreReport } = useApp();
 
   const workflowItems = [
     {
@@ -144,6 +145,29 @@ export default function Sidebar() {
               <span className="text-left">Từ điển kỹ năng</span>
             </span>
           </button>
+          {can('USER_MANAGE') && (
+            <button
+              onClick={() => switchTab('screen-users')}
+              className={`nav-btn w-full mt-1 flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors text-xs group ${
+                activeScreen === 'screen-users'
+                  ? 'bg-blue-50 text-blue-700 border border-blue-200 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <span
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${
+                    activeScreen === 'screen-users'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 text-slate-500 group-hover:text-blue-600 group-hover:bg-blue-50'
+                  }`}
+                >
+                  <i className="fa-solid fa-users-gear text-xs"></i>
+                </span>
+                <span className="text-left">Quản lý người dùng</span>
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="px-4 py-3.5 mx-3 mt-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
@@ -171,7 +195,7 @@ export default function Sidebar() {
               {user?.fullName || user?.email}
             </p>
             <p className="text-[10px] text-slate-500">
-              {user?.role === 'ADMIN' ? 'Quản trị viên' : 'Nhà tuyển dụng'}
+              {ROLE_LABELS[user?.role] || 'Nhà tuyển dụng'}
             </p>
           </div>
         </div>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>01 - Đăng nhập | AutoScreen ATS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-[#0F172A] min-h-screen flex items-center justify-center p-6 text-slate-800">
+
+  <!-- Artboard Frame (1440x900) -->
+  <div class="w-full max-w-[1400px] h-[850px] bg-white rounded-3xl shadow-2xl overflow-hidden grid grid-cols-12 border border-slate-800/40">
+    
+    <!-- Left Hero Banner (7 cols) -->
+    <div class="col-span-7 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-950 p-14 text-white flex flex-col justify-between relative overflow-hidden">
+      <!-- Background glow effects -->
+      <div class="absolute -top-24 -left-24 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <!-- Top Brand -->
+      <div class="relative z-10 space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white text-2xl shadow-lg">
+            <i class="fa-solid fa-file-shield text-blue-300"></i>
+          </div>
+          <div>
+            <span class="text-xl font-extrabold tracking-tight">AutoScreen</span>
+            <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/30 text-blue-200 border border-blue-400/30 uppercase">ATS AI</span>
+          </div>
+        </div>
+
+        <div class="pt-6 space-y-3">
+          <h1 class="text-3xl lg:text-4xl font-black tracking-tight leading-snug">
+            Sàng lọc hồ sơ ứng viên thông minh<br>
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-200 to-indigo-200">với Trí tuệ Nhân tạo & NLP</span>
+          </h1>
+          <p class="text-sm text-blue-100/80 max-w-lg leading-relaxed">
+            Hệ thống tự động trích xuất thông tin, đối chiếu kỹ năng qua từ điển chuẩn hóa, phân tích kinh nghiệm và xếp hạng ứng viên chuẩn xác theo tiêu chí JD.
+          </p>
+        </div>
+      </div>
+
+      <!-- Center Feature Badges -->
+      <div class="relative z-10 grid grid-cols-2 gap-4 my-8">
+        <div class="p-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-400/10 text-amber-400 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-white">Chấm điểm tự động</p>
+            <p class="text-[11px] text-blue-200/70">Thang điểm 100 theo 3 trọng số</p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-400/10 text-emerald-400 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-language"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-white">NLP Đa ngôn ngữ</p>
+            <p class="text-[11px] text-blue-200/70">Xử lý Tiếng Việt & Tiếng Anh</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Info -->
+      <div class="relative z-10 flex items-center justify-between text-xs text-blue-300/60 pt-4 border-t border-white/10">
+        <span>Phiên bản v1.0 • Spring Boot 3 & FastAPI</span>
+        <span>Bảo mật dữ liệu CV ứng viên</span>
+      </div>
+    </div>
+
+    <!-- Right Login Form (5 cols) -->
+    <div class="col-span-5 p-14 flex flex-col justify-center bg-white">
+      <div class="max-w-md mx-auto w-full space-y-7">
+        
+        <!-- Header -->
+        <div class="space-y-1">
+          <h2 class="text-2xl font-black text-slate-900 tracking-tight">Đăng nhập tài khoản</h2>
+          <p class="text-xs text-slate-500">Dành cho Nhà tuyển dụng (Recruiter) & Quản trị viên</p>
+        </div>
+
+        <!-- Form -->
+        <form class="space-y-4" onsubmit="event.preventDefault()">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Email công việc</label>
+            <div class="relative">
+              <i class="fa-regular fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="email" value="admin@company.com" placeholder="recruiter@company.com" class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-bold text-slate-700">Mật khẩu</label>
+              <a href="#" class="text-[11px] text-blue-600 font-semibold hover:underline">Quên mật khẩu?</a>
+            </div>
+            <div class="relative">
+              <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="password" value="••••••••••••" placeholder="Nhập mật khẩu" class="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+              <button type="button" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i class="fa-regular fa-eye-slash text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-0">
+              <span class="text-xs text-slate-600">Ghi nhớ đăng nhập</span>
+            </label>
+          </div>
+
+          <button class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-500/25 transition-all mt-2">
+            Đăng nhập vào hệ thống
+          </button>
+        </form>
+
+        <div class="relative py-2">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+          <div class="relative flex justify-center text-xs uppercase"><span class="bg-white px-3 text-slate-400 text-[10px] font-bold">Hoặc</span></div>
+        </div>
+
+        <p class="text-center text-xs text-slate-500">
+          Chưa có tài khoản Recruiter? <a href="#" class="text-blue-600 font-bold hover:underline">Đăng ký mới</a>
+        </p>
+
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>

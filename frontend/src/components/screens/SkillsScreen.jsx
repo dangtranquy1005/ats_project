@@ -6,8 +6,8 @@ const button='px-3 py-2 rounded-lg border text-sm hover:bg-slate-50 disabled:opa
 const typeLabels={TECHNICAL:'Chuyên môn',SOFT:'Kỹ năng mềm',LANGUAGE:'Ngôn ngữ',CERTIFICATE:'Chứng chỉ'};
 const input='w-full border border-slate-300 rounded-lg px-3 py-2 text-sm';
 export default function SkillsScreen(){
-  const {user,standardSkills,categories,skillsError,refreshSkills,openModal,showToast}=useApp();
-  const admin=user.role==='ADMIN';
+  const {standardSkills,categories,skillsError,refreshSkills,openModal,showToast,can}=useApp();
+  const admin=can('SKILL_MANAGE');
   const [tab,setTab]=useState('skills'),[search,setSearch]=useState(''),[category,setCategory]=useState('');
   const [form,setForm]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [unknown,setUnknown]=useState(null),[unknownError,setUnknownError]=useState(''),[page,setPage]=useState(0),[attempt,setAttempt]=useState(0);

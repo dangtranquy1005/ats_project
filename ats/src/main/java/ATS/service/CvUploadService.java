@@ -30,7 +30,7 @@ public class CvUploadService {
     private DataSize maxFileSize = DataSize.ofMegabytes(10);
 
     public List<CvUploadResult> uploadCvs(Long jobId, List<MultipartFile> files, Long userId) {
-        var job = jobs.findByJobIdAndUserId(jobId, userId).orElseThrow(() ->
+        var job = (userId == null ? jobs.findById(jobId) : jobs.findByJobIdAndUserId(jobId, userId)).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc"));
         if (job.getStatus() != ATS.enums.JobStatus.OPEN) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "JD đã đóng, không thể nhận thêm CV");
@@ -38,14 +38,15 @@ public class CvUploadService {
         if (files == null || files.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần chọn ít nhất một file PDF");
         }
+        Long ownerId = job.getUser() != null ? job.getUser().getId() : userId;
         List<CvUploadResult> results = new ArrayList<>();
         for (MultipartFile file : files) {
-            results.add(uploadSingle(file, jobId, userId));
+            results.add(uploadSingle(file, jobId, userId, ownerId));
         }
         return results;
     }
 
-    private CvUploadResult uploadSingle(MultipartFile file, Long jobId, Long userId) {
+    private CvUploadResult uploadSingle(MultipartFile file, Long jobId, Long userId, Long ownerId) {
         String filename = file == null ? null : file.getOriginalFilename();
         if (file == null || file.isEmpty() || filename == null || filename.length() > 255
                 || !filename.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
@@ -54,7 +55,7 @@ public class CvUploadService {
         if (file.getSize() > maxFileSize.toBytes()) {
             return failure(filename, "File vượt quá dung lượng cho phép");
         }
-        String path = storage.newFilePath(userId, jobId);
+        String path = storage.newFilePath(ownerId, jobId);
         CvUploadResult saved;
         try {
             // Ticket được commit trước thao tác MinIO. Worker dọn được cả upload bị gián đoạn.

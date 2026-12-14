@@ -1,8 +1,10 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { getUserPermissions, ROLE_LABELS } from '../../services/permissions';
 
 export default function AccountScreen() {
   const { user, switchTab, logout } = useApp();
+  const permissions = getUserPermissions(user);
 
   return (
     <div id="screen-account" className="h-full w-full flex flex-col gap-3 items-center overflow-auto p-4">
@@ -36,14 +38,25 @@ export default function AccountScreen() {
           <div>
             <label className="block font-semibold text-slate-700 mb-1">Vai trò</label>
             <div className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium">
-              {user.role==='ADMIN'?'Quản trị viên':'Nhà tuyển dụng'}
+              {ROLE_LABELS[user.role] || 'Nhà tuyển dụng'}
             </div>
           </div>
           <div>
             <label className="block font-semibold text-slate-700 mb-1">Trạng thái tài khoản</label>
             <div className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-1.5 font-medium text-emerald-700">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Đang hoạt động
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> {user.userStatus === 'LOCKED' ? 'Đã khóa' : 'Đang hoạt động'}
             </div>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-slate-700">Quyền hạn được cấp (RBAC)</label>
+          <div className="flex flex-wrap gap-1.5">
+            {permissions.map(perm => (
+              <span key={perm} className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700">
+                {perm}
+              </span>
+            ))}
           </div>
         </div>
 

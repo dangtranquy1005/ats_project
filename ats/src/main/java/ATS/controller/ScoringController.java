@@ -2,14 +2,14 @@ package ATS.controller;
 
 import ATS.dto.*;
 import ATS.entities.User;
+import ATS.security.SecurityUtils;
 import ATS.service.ScoringService;
 import ATS.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Các API nhận yêu cầu HTTP và chuyển việc tính điểm sang ScoringService. */
 @RestController
@@ -19,48 +19,42 @@ public class ScoringController {
     private final ScoringService scoring;
     private final UserService users;
 
-    private Long userId(Authentication authentication) {
-        // Lấy userId từ danh tính đã xác thực để service kiểm tra quyền sở hữu JD/CV.
-        if (authentication == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        User user = users.findByEmail(authentication.getName());
-        if (user == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        return user.getId();
+    private User currentUser(Authentication authentication) {
+        return SecurityUtils.requireUser(authentication, users);
     }
 
     @PostMapping("/jobs/{id}/rescore")
-    // Chấm cả đợt CV của JD trong một transaction, trả số lượng đã cập nhật và bỏ qua.
+    @PreAuthorize("hasAuthority('SCORING_RUN')")
     public RescoreResult rescore(@PathVariable Long id, Authentication auth) {
-        return scoring.rescore(id, userId(auth));
+        return scoring.rescore(id, SecurityUtils.scopedWriteUserId(currentUser(auth)));
     }
 
     @GetMapping("/jobs/{id}/ranking")
-    // filter nhận minScore, maxScore, sortBy, sortOrder; pageable nhận page và size.
+    @PreAuthorize("hasAuthority('JOB_READ')")
     public PageResponse<RankingItem> ranking(@PathVariable Long id, @ModelAttribute RankingFilter filter,
                                             Pageable pageable, Authentication auth) {
-        return scoring.getRanking(id, userId(auth), filter, pageable);
+        return scoring.getRanking(id, SecurityUtils.scopedReadUserId(currentUser(auth)), filter, pageable);
     }
 
     @GetMapping("/jobs/{id}/scoring-status")
+    @PreAuthorize("hasAuthority('JOB_READ')")
     public ScoringStatusResponse status(@PathVariable Long id, Authentication auth) {
-        return scoring.getScoringStatus(id, userId(auth));
+        return scoring.getScoringStatus(id, SecurityUtils.scopedReadUserId(currentUser(auth)));
     }
 
     @GetMapping(value = "/jobs/{id}/ranking/export", produces = "text/csv;charset=UTF-8")
+    @PreAuthorize("hasAuthority('SCORING_EXPORT')")
     public org.springframework.http.ResponseEntity<String> export(@PathVariable Long id,
             @ModelAttribute RankingFilter filter, Authentication auth) {
-        var result = scoring.getRanking(id, userId(auth), filter, Pageable.unpaged());
+        var result = scoring.getRanking(id, SecurityUtils.scopedReadUserId(currentUser(auth)), filter, Pageable.unpaged());
         return org.springframework.http.ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=ranking-" + id + ".csv")
                 .body(ATS.service.RankingCsv.write(result.getContent()));
     }
 
     @GetMapping("/cvs/{id}/match")
-    // Đọc bản chụp điểm đã lưu, kèm kỹ năng đạt/thiếu và lý do không qua lọc cứng.
+    @PreAuthorize("hasAuthority('JOB_READ')")
     public MatchDetailResponse detail(@PathVariable Long id, Authentication auth) {
-        return scoring.getMatchDetail(id, userId(auth));
+        return scoring.getMatchDetail(id, SecurityUtils.scopedReadUserId(currentUser(auth)));
     }
 }

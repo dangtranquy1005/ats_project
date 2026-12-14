@@ -308,4 +308,17 @@ class ScoringServiceImplTests {
         assertThrows(ResponseStatusException.class, () -> service.getRanking(1L, 2L, filter, PageRequest.of(0, 1)));
         assertThrows(ResponseStatusException.class, () -> service.getRanking(1L, 2L, null, PageRequest.of(0, 101)));
     }
+
+    @Test
+    void orgWideReadScopeAllowsReadingRankingStatusAndDetailWithoutOwnerMatch() {
+        available(1L, 2L);
+        service.rescore(1L, 2L);
+        when(jobs.findById(1L)).thenReturn(Optional.of(job));
+        when(results.findAllByJob(1L)).thenReturn(List.of(cv.getMatchResult()));
+        when(results.findDetailByCvId(10L)).thenReturn(Optional.of(cv.getMatchResult()));
+
+        assertEquals(1, service.getRanking(1L, null, null, PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(0, service.getScoringStatus(1L, null).totalCvs());
+        assertEquals(0.75, service.getMatchDetail(10L, null).getSkillScore(), 1e-12);
+    }
 }

@@ -20,8 +20,16 @@ public interface CVRepository extends JpaRepository<CVs, Long> {
     @Query("SELECT c.rawNlpResult FROM CVs c WHERE c.rawNlpResult IS NOT NULL AND c.status IN "
             + "(ATS.enums.CVStatus.PARSED, ATS.enums.CVStatus.SCORED, ATS.enums.CVStatus.REVIEWED)")
     List<String> findCompletedNlpSnapshots();
+    @Query("SELECT c.job.jobId FROM CVs c WHERE c.cvId = :id")
+    Optional<Long> findJobIdByCvId(@Param("id") Long id);
+
     @Query("SELECT c.job.jobId FROM CVs c WHERE c.cvId = :id AND c.job.user.id = :userId")
     Optional<Long> findOwnedJobId(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Query("SELECT c FROM CVs c WHERE c.job.jobId = :jobId "
+            + "AND (:status IS NULL OR c.status = :status) ORDER BY c.cvId DESC")
+    Page<CVs> findQueueByJob(@Param("jobId") Long jobId, @Param("status") CVStatus status, Pageable pageable);
+
     @Query("SELECT c FROM CVs c WHERE c.job.jobId = :jobId AND c.job.user.id = :userId "
             + "AND (:status IS NULL OR c.status = :status) ORDER BY c.cvId DESC")
     Page<CVs> findQueue(@Param("jobId") Long jobId, @Param("userId") Long userId,
@@ -31,6 +39,10 @@ public interface CVRepository extends JpaRepository<CVs, Long> {
         CVStatus getStatus();
         Long getTotal();
     }
+
+    @Query("SELECT c.status AS status, COUNT(c) AS total FROM CVs c "
+            + "WHERE c.job.jobId = :jobId GROUP BY c.status")
+    List<StatusCount> countQueueByJob(@Param("jobId") Long jobId);
 
     @Query("SELECT c.status AS status, COUNT(c) AS total FROM CVs c "
             + "WHERE c.job.jobId = :jobId AND c.job.user.id = :userId GROUP BY c.status")
