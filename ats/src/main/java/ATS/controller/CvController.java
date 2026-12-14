@@ -11,10 +11,9 @@ import ATS.service.UploadCleanupWorker;
 import ATS.service.CvReviewService;
 import ATS.dto.CvReviewRequest;
 import ATS.dto.CvReviewResponse;
-import ATS.entities.User;
+import ATS.security.RecruitmentAccess;
 import ATS.service.CvUploadService;
 import ATS.service.PdfTextExtractor;
-import ATS.service.UserService;
 import ATS.service.CvUploadTransactions;
 import ATS.service.CvPdfWorker;
 import ATS.service.CvNlpWorker;
@@ -48,7 +47,7 @@ public class CvController {
     
     private final CvUploadService cvUploadService;
     private final PdfTextExtractor pdfTextExtractor;
-    private final UserService userService;
+    private final RecruitmentAccess access;
     private final CvUploadTransactions transactions;
     private final CvPdfWorker pdfWorker;
     private final CvNlpWorker nlpWorker;
@@ -57,17 +56,6 @@ public class CvController {
     private final UploadCleanupWorker cleanup;
     private final CvReviewService reviews;
 
-    private Long currentUserId(Authentication authentication) {
-        if (authentication == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        User user = userService.findByEmail(authentication.getName());
-        if (user == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        return user.getId();
-    }
-    
     /**
      * Upload multiple CV files for a job
      */
@@ -78,40 +66,40 @@ public class CvController {
             @RequestParam("files") List<MultipartFile> files,
             Authentication authentication) {
         
-        return ResponseEntity.accepted().body(cvUploadService.uploadCvs(jobId, files, currentUserId(authentication)));
+        return ResponseEntity.accepted().body(cvUploadService.uploadCvs(jobId, files, access.jobOwnerScope(jobId, authentication)));
     }
 
     @GetMapping("/{id}/status")
     public CvStatusResponse status(@PathVariable Long id, Authentication authentication) {
-        return transactions.getStatus(id, currentUserId(authentication));
+        return transactions.getStatus(id, access.cvOwnerScope(id, authentication));
     }
 
     @GetMapping
     public CvQueueResponse list(@RequestParam Long jobId, @RequestParam(required = false) CVStatus status,
                                 @RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "10") int size, Authentication auth) {
-        return queries.list(jobId, currentUserId(auth), status, page, size);
+        return queries.list(jobId, access.jobOwnerScope(jobId, auth), status, page, size);
     }
 
     @GetMapping("/{id}")
     public CvExtractionDetail detail(@PathVariable Long id, Authentication auth) {
-        return queries.detail(id, currentUserId(auth));
+        return queries.detail(id, access.cvOwnerScope(id, auth));
     }
 
     @GetMapping("/{id}/review")
     public CvReviewResponse review(@PathVariable Long id, Authentication auth) {
-        return reviews.get(id, currentUserId(auth));
+        return reviews.get(id, access.cvOwnerScope(id, auth));
     }
 
     @PutMapping("/{id}/review")
     public CvReviewResponse review(@PathVariable Long id, @RequestBody CvReviewRequest request, Authentication auth) {
-        return reviews.save(id, currentUserId(auth), request);
+        return reviews.save(id, access.cvOwnerScope(id, auth), request);
     }
 
     @GetMapping(value = "/{id}/file", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> file(
             @PathVariable Long id, Authentication auth) {
-        var file = queries.file(id, currentUserId(auth));
+        var file = queries.file(id, access.cvOwnerScope(id, auth));
         java.io.InputStream input;
         try {
             input = storage.getFile(file.path());
@@ -128,13 +116,13 @@ public class CvController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id, Authentication auth) {
-        String path = transactions.deleteCv(id, currentUserId(auth));
+        String path = transactions.deleteCv(id, access.cvOwnerScope(id, auth));
         cleanup.delete(path, true);
     }
 
     @PostMapping("/{id}/retry")
     public ResponseEntity<CvStatusResponse> retry(@PathVariable Long id, Authentication authentication) {
-        CvStatusResponse status = transactions.retry(id, currentUserId(authentication));
+        CvStatusResponse status = transactions.retry(id, access.cvOwnerScope(id, authentication));
         if (Boolean.TRUE.equals(status.getTextExtracted())) {
             nlpWorker.submit(id);
         } else {

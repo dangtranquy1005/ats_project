@@ -57,9 +57,19 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(readOnly = true)
     public Page<JobSummaryResponse> listJobsByUserId(Long userId, Pageable pageable) {
-        return jobs.findByUserId(userId, pageable).map(job -> JobSummaryResponse.builder()
+        return jobs.findByUserId(userId, pageable).map(this::summary);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<JobSummaryResponse> listAllJobs(Pageable pageable) {
+        return jobs.findAll(pageable).map(this::summary);
+    }
+
+    private JobSummaryResponse summary(Job job) {
+        return JobSummaryResponse.builder()
                 .jobId(job.getJobId()).title(job.getTitle()).status(job.getStatus())
-                .createdAt(job.getCreatedAt()).totalApplications(job.getCvs().size()).build());
+                .createdAt(job.getCreatedAt()).totalApplications(job.getCvs().size()).build();
     }
 
     @Override
