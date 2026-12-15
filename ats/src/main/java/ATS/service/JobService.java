@@ -14,6 +14,8 @@ public interface JobService {
 
     Page<JobSummaryResponse> listJobsByUserId(Long userId, Pageable pageable);
 
+    Page<JobSummaryResponse> listAllJobs(Pageable pageable);
+
     JobDetailResponse getJob(Long jobId, Long userId);
 
     JobResponse updateJob(Long jobId, JobRequest request, Long userId);

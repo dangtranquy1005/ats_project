@@ -220,6 +220,7 @@ public class ScoringServiceImpl implements ScoringService {
                         available.contains(r.getSkill().getSkillId()))).toList())
                 .experienceYears(experienceYears).requiredExperienceYears(job.getMinExperienceYears())
                 .educationRequirements(job.getEducationRequirements())
+                .allowInProgressEducation(job.isAllowInProgressEducation())
                 .algorithmVersion(VERSION).build();
     }
 
@@ -273,12 +274,11 @@ public class ScoringServiceImpl implements ScoringService {
         var requiredLevel = ATS.enums.EducationLevel.parse(job.getEducationRequirements());
         if (requiredLevel.isPresent()) {
             if (requiredLevel.get() == ATS.enums.EducationLevel.NONE) return 1;
-            // Chỉ xét bằng cấp, không suy ra cấp học từ tên trường hay chuyên ngành.
-            // Bằng đang học/dự kiến tốt nghiệp chưa được coi là đã đạt trình độ đó.
+            // Xét bằng cấp trước; thiếu bằng cấp thì dùng từ khóa trong tên trường/đoạn học vấn.
+            // Áp dụng cả bản ghi NLP cũ có degree = null, không cần tải lại CV.
             return cv.getEducations().stream()
-                    .filter(e -> !ATS.enums.EducationLevel.unfinished(e.getDegree())
-                            && !ATS.enums.EducationLevel.unfinished(e.getSourceText()))
-                    .map(e -> ATS.enums.EducationLevel.parse(e.getDegree()).orElse(ATS.enums.EducationLevel.NONE))
+                    .map(e -> ATS.enums.EducationLevel.fromCvEducation(
+                            e.getDegree(), e.getInstitution(), e.getSourceText(), job.isAllowInProgressEducation()))
                     .anyMatch(level -> level.meets(requiredLevel.get())) ? 1 : 0;
         }
         String requirement = normalized(job.getEducationRequirements());

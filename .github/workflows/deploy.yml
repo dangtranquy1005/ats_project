@@ -1,0 +1,39 @@
+name: Deploy ATS Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Full 40-character commit SHA published to GHCR
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ats-windows-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == true
+    runs-on: [self-hosted, Windows, ats-demo]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Deploy release to Docker Desktop
+        shell: 'powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}"'
+        env:
+          RELEASE_TAG: ${{ inputs.image_tag }}
+          DEMO_ENV_FILE: ${{ vars.ATS_DEMO_ENV_FILE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $envFile = $env:DEMO_ENV_FILE
+          if (-not $envFile) {
+            $envFile = 'D:\CDTH\ATS-project\ats\.env.demo'
+          }
+          & '.\ats\deploy-release.ps1' -ImageTag $env:RELEASE_TAG -EnvFile $envFile

@@ -17,6 +17,8 @@ export const AppProvider = ({ children }) => {
   const [authAttempt, setAuthAttempt] = useState(0);
   const sessionVersion = useRef(0);
   const [jobs, setJobs] = useState([]);
+  const [showClosedJobs, setShowClosedJobs] = useState(true);
+  const canSeeClosedJobs = user.role === 'ADMIN' && showClosedJobs;
   const [jobsLoading, setJobsLoading] = useState(false);
   const [jobsError, setJobsError] = useState('');
   const [skillsError, setSkillsError] = useState('');
@@ -78,6 +80,7 @@ export const AppProvider = ({ children }) => {
     id: j.jobId, code: `#JD-${j.jobId}`, title: j.title, status: j.status,
     description: j.description || '', minExp: j.minExperienceYears ?? 0,
     education: j.educationRequirements || '', requiredSkills: j.requiredSkills || [],
+    allowInProgressEducation: Boolean(j.allowInProgressEducation),
     skills: (j.requiredSkills || []).map(s => s.skillName), totalCv: j.totalApplications ?? 0,
     createdAt: j.createdAt?.split('T')[0] || '', scoringConfig: config,
   });
@@ -105,7 +108,7 @@ export const AppProvider = ({ children }) => {
       ++sessionVersion.current;
       localStorage.removeItem('ats_token');
       sessionStorage.removeItem('ats_token');
-      setToken(''); setIsAuthenticated(false); setUser({}); setJobs([]); setActiveJobId(null); setScoreReport(null);
+      setToken(''); setIsAuthenticated(false); setUser({}); setJobs([]); setShowClosedJobs(true); setActiveJobId(null); setScoreReport(null);
       setStandardSkills([]); setCategories([]);
       setActiveScreen('screen-auth'); setModals(prev => Object.fromEntries(Object.keys(prev).map(k => [k, false])));
       setAuthError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -126,13 +129,13 @@ export const AppProvider = ({ children }) => {
         result = await jobAPI.list(page++, 50);
         summaries.push(...result.content);
       } while (!result.last);
-      const loaded = await Promise.all(summaries.filter(summary => summary.status === 'OPEN').map(async summary => {
+      const loaded = await Promise.all(summaries.filter(summary => canSeeClosedJobs || summary.status === 'OPEN').map(async summary => {
         const [detail, config] = await Promise.all([jobAPI.get(summary.jobId), jobAPI.getConfig(summary.jobId)]);
         return mapJob(detail, { w1: config.jaccardWeight, w2: config.cosineWeight, w3: config.educationWeight });
       }));
       if (version !== sessionVersion.current) return;
       if (revision !== jobsRevision.current) return;
-      const visible = loaded.filter(job => job.status === 'OPEN');
+      const visible = loaded.filter(job => canSeeClosedJobs || job.status === 'OPEN');
       setJobs(visible);
       setActiveJobId(prev => visible.some(j => j.id === prev) ? prev : visible[0]?.id ?? null);
     } catch (error) {
@@ -162,8 +165,11 @@ export const AppProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-    refreshJobs(); refreshSkills();
+    if (isAuthenticated) refreshJobs();
+  }, [isAuthenticated, canSeeClosedJobs]);
+
+  useEffect(() => {
+    if (isAuthenticated) refreshSkills();
   }, [isAuthenticated]);
 
   // Toast Function
@@ -215,7 +221,7 @@ export const AppProvider = ({ children }) => {
   const logout = () => requestNavigation(() => {
     ++sessionVersion.current;
     localStorage.removeItem('ats_token'); sessionStorage.removeItem('ats_token');
-    setToken(''); setIsAuthenticated(false); setUser({}); setJobs([]); setActiveJobId(null); setScoreReport(null);
+    setToken(''); setIsAuthenticated(false); setUser({}); setJobs([]); setShowClosedJobs(true); setActiveJobId(null); setScoreReport(null);
     setStandardSkills([]); setCategories([]); setAuthError(''); setJobsError(''); setSkillsError('');
     setModals(prev => Object.fromEntries(Object.keys(prev).map(k => [k, false])));
     setActiveScreen('screen-auth');
@@ -341,6 +347,8 @@ export const AppProvider = ({ children }) => {
         isAuthenticated,
         authLoading, authError, retrySession: () => setAuthAttempt(n => n + 1),
         jobsLoading, jobsError, skillsError, refreshJobs, refreshSkills,
+        showClosedJobs: canSeeClosedJobs,
+        setShowClosedJobs: value => requestNavigation(() => setShowClosedJobs(value)),
         login,
         logout,
         register,

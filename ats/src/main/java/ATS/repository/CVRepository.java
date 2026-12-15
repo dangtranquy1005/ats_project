@@ -20,11 +20,14 @@ public interface CVRepository extends JpaRepository<CVs, Long> {
     @Query("SELECT c.rawNlpResult FROM CVs c WHERE c.rawNlpResult IS NOT NULL AND c.status IN "
             + "(ATS.enums.CVStatus.PARSED, ATS.enums.CVStatus.SCORED, ATS.enums.CVStatus.REVIEWED)")
     List<String> findCompletedNlpSnapshots();
+    @Query("SELECT c.job.jobId FROM CVs c WHERE c.cvId = :id AND c.job.user.id = :userId")
+    Optional<Long> findOwnedJobId(@Param("id") Long id, @Param("userId") Long userId);
+
     @Query("SELECT c.job.jobId FROM CVs c WHERE c.cvId = :id")
     Optional<Long> findJobIdByCvId(@Param("id") Long id);
 
-    @Query("SELECT c.job.jobId FROM CVs c WHERE c.cvId = :id AND c.job.user.id = :userId")
-    Optional<Long> findOwnedJobId(@Param("id") Long id, @Param("userId") Long userId);
+    @Query("SELECT c.job.user.id FROM CVs c WHERE c.cvId = :id")
+    Optional<Long> findJobOwnerId(@Param("id") Long id);
 
     @Query("SELECT c FROM CVs c WHERE c.job.jobId = :jobId "
             + "AND (:status IS NULL OR c.status = :status) ORDER BY c.cvId DESC")

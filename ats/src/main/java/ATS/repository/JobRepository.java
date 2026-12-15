@@ -31,6 +31,9 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     Optional<Job> findOwnedForUpdate(@Param("jobId") Long jobId, @Param("userId") Long userId);
     Optional<Job> findByJobIdAndUserId(Long jobId, Long userId);
 
+    @Query("SELECT j.user.id FROM Job j WHERE j.jobId = :jobId")
+    Optional<Long> findOwnerId(@Param("jobId") Long jobId);
+
     Page<Job> findByUserId(Long userId, Pageable pageable);
 
     Job save(Job job);

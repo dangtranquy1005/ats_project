@@ -32,6 +32,21 @@ docker compose --env-file .env.demo -f compose.demo.yaml up --build --force-recr
 
 Frontend Docker phục vụ bản build, cần build lại để lấy thay đổi JSX. Khi phát triển trực tiếp, dùng `npm.cmd run dev` trong frontend.
 
+## Chấp nhận ứng viên đang theo học
+
+Trong form tạo/sửa JD, chọn bậc học rồi bật **Chấp nhận ứng viên đang theo học**
+nếu vị trí cho phép sinh viên chưa tốt nghiệp. Mặc định tắt, áp dụng cho cả JD cũ.
+Lựa chọn không thay đổi bậc học tối thiểu và không tự bật theo tên vị trí Intern.
+Nếu chọn Không yêu cầu học vấn, lựa chọn này không được sử dụng.
+
+API tạo/sửa JD nhận `allowInProgressEducation: true` hoặc `false`. Bỏ trường này
+khi sửa sẽ giữ lựa chọn đã lưu. Đổi lựa chọn sẽ yêu cầu tự chấm lại CV của JD.
+Báo cáo điểm giữ lựa chọn tại thời điểm chấm trong bản chụp kết quả.
+
+Backend dùng `ddl-auto=update` tự bổ sung cột có mặc định false. Nếu quản lý schema
+thủ công, chạy `src/main/resources/db/manual/add-in-progress-education-policy.sql`
+trên đúng database trước khi khởi động bản backend mới.
+
 ## Tài khoản quản trị từ điển
 
 Đăng ký qua giao diện tạo tài khoản nhà tuyển dụng. API công khai không cấp quyền quản trị theo trường `role` gửi lên.

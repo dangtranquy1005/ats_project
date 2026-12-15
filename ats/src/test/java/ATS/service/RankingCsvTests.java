@@ -1,17 +1,84 @@
 package ATS.service;
 
 import ATS.dto.RankingItem;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Unit tests cho {@link RankingCsv}. Mỗi test theo cấu trúc Arrange - Act - Assert
+ * và đặt tên TenPhuongThuc_DieuKienDauVao_KetQuaMongDoi.
+ */
 class RankingCsvTests {
-    @Test void exportsUnicodeEscapesQuotesAndPreventsSpreadsheetFormulas() {
-        var row=new RankingItem(1L,2L,0.75,0.5,1.0,0.0,"=HYPERLINK(\"x\")","Nguyễn, An@example.invalid",1);
+
+    private RankingItem sampleRow(String candidateName) {
+        RankingItem row = new RankingItem(1L, 2L, 0.75, 0.5, 1.0, 0.0,
+                candidateName, "Nguyễn, An@example.invalid", 1);
         row.setPassedHardFilter(true);
-        String csv=RankingCsv.write(List.of(row));
-        assertTrue(csv.startsWith("\uFEFF")); assertTrue(csv.contains("\"'=HYPERLINK(\"\"x\"\")\""));
-        assertTrue(csv.contains("\"Nguyễn, An@example.invalid\"")); assertTrue(csv.endsWith("50.0,100.0,0.0,75.0\r\n"));
-        row.setCandidateName("  =1+1");
-        assertTrue(RankingCsv.write(List.of(row)).contains("\"'  =1+1\""));
+        return row;
+    }
+
+    @Test
+    void write_AnyExport_StartsWithUtf8Bom() {
+        // Arrange
+        List<RankingItem> rows = List.of(sampleRow("Nguyễn, An"));
+
+        // Act
+        String csv = RankingCsv.write(rows);
+
+        // Assert
+        assertTrue(csv.startsWith("\uFEFF"), "CSV phải bắt đầu bằng BOM để Excel nhận UTF-8");
+    }
+
+    @Test
+    void write_CandidateNameStartingWithEquals_IsEscapedAsLiteralText() {
+        // Arrange
+        List<RankingItem> rows = List.of(sampleRow("=HYPERLINK(\"x\")"));
+
+        // Act
+        String csv = RankingCsv.write(rows);
+
+        // Assert
+        assertTrue(csv.contains("\"'=HYPERLINK(\"\"x\"\")\""),
+                "Công thức phải bị vô hiệu hóa bằng dấu nháy đơn và nhân đôi dấu ngoặc kép");
+    }
+
+    @Test
+    void write_FormulaPrefixedByWhitespace_IsEscapedAsLiteralText() {
+        // Arrange
+        List<RankingItem> rows = List.of(sampleRow("  =1+1"));
+
+        // Act
+        String csv = RankingCsv.write(rows);
+
+        // Assert
+        assertTrue(csv.contains("\"'  =1+1\""));
+    }
+
+    @Test
+    void write_FieldContainingComma_IsWrappedInQuotes() {
+        // Arrange
+        List<RankingItem> rows = List.of(sampleRow("Nguyễn, An"));
+
+        // Act
+        String csv = RankingCsv.write(rows);
+
+        // Assert
+        assertTrue(csv.contains("\"Nguyễn, An@example.invalid\""));
+    }
+
+    @Test
+    void write_ScoreColumns_AreRenderedAsPercentWithOneDecimal() {
+        // Arrange
+        List<RankingItem> rows = List.of(sampleRow("Nguyễn, An"));
+
+        // Act
+        String csv = RankingCsv.write(rows);
+
+        // Assert
+        assertTrue(csv.endsWith("50.0,100.0,0.0,75.0\r\n"),
+                "Thứ tự cột: kỹ năng, kinh nghiệm, học vấn, tổng điểm");
     }
 }

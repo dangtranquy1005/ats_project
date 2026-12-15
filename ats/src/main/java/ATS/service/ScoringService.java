@@ -4,7 +4,7 @@ import ATS.dto.*;
 import org.springframework.data.domain.Pageable;
 
 public interface ScoringService {
-    String ALGORITHM_VERSION = "weighted-coverage-v2-education-level";
+    String ALGORITHM_VERSION = "weighted-coverage-v4-education-policy";
     RescoreResult scorePending(Long jobId, Long userId);
     ScoringStatusResponse getScoringStatus(Long jobId, Long userId);
     

@@ -28,6 +28,34 @@ public enum EducationLevel {
     public static boolean unfinished(String source) {
         return fold(source).matches(".*\\b(in progress|pursuing|expected|anticipated|candidate|not graduated|chua tot nghiep|dang hoc|du kien|dang theo hoc)\\b.*");
     }
+    /**
+     * Ưu tiên bằng cấp cụ thể. Nếu thiếu bằng cấp, chấp nhận từ khóa cấp học
+     * trong tên trường/đoạn học vấn theo quy tắc matching của hệ thống.
+     * Đây là suy luận từ CV, không xác minh ứng viên đã nhận bằng.
+     */
+    public static EducationLevel fromCvEducation(String degree, String institution, String sourceText) {
+        return fromCvEducation(degree, institution, sourceText, false);
+    }
+    public static EducationLevel fromCvEducation(String degree, String institution, String sourceText,
+                                                  boolean allowInProgress) {
+        if (!allowInProgress && (unfinished(degree) || unfinished(sourceText))) return NONE;
+        var explicit = parse(degree).filter(level -> level != NONE);
+        if (explicit.isPresent()) {
+            // Chính sách matching CV: College cũng đáp ứng Đại học. Chỉ áp dụng khi
+            // không ghi rõ Associate/Cao đẳng; không đổi cấp COLLEGE trong yêu cầu JD.
+            String text = fold(degree);
+            if (explicit.get() == COLLEGE && text.matches(".*\\bcollege\\b.*")
+                    && !text.matches(".*\\b(associate|associates|cao dang)\\b.*")) return UNIVERSITY;
+            return explicit.get();
+        }
+        // Chỉ gọi với một bản ghi học vấn, không quét toàn bộ CV hoặc chuyên ngành.
+        // Không suy ra Master/Doctorate từ tên trường khi CV không ghi bằng cấp.
+        String text = fold(institution) + " " + fold(sourceText);
+        if (text.matches(".*\\b(university|dai hoc)\\b.*")) return UNIVERSITY;
+        if (text.matches(".*\\bcao dang\\b.*")) return COLLEGE;
+        if (text.matches(".*\\bcollege\\b.*")) return UNIVERSITY;
+        return NONE;
+    }
     /** Giữ nguyên yêu cầu văn bản cũ chưa biết cấp học, tránh làm mất dữ liệu khi sửa JD. */
     public static String canonicalRequirement(String value) {
         return parse(value).map(Enum::name).orElse(value == null ? "NONE" : value.strip());

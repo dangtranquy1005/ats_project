@@ -11,11 +11,9 @@ import ATS.service.UploadCleanupWorker;
 import ATS.service.CvReviewService;
 import ATS.dto.CvReviewRequest;
 import ATS.dto.CvReviewResponse;
-import ATS.entities.User;
-import ATS.security.SecurityUtils;
+import ATS.security.RecruitmentAccess;
 import ATS.service.CvUploadService;
 import ATS.service.PdfTextExtractor;
-import ATS.service.UserService;
 import ATS.service.CvUploadTransactions;
 import ATS.service.CvPdfWorker;
 import ATS.service.CvNlpWorker;
@@ -27,7 +25,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -50,7 +47,7 @@ public class CvController {
     
     private final CvUploadService cvUploadService;
     private final PdfTextExtractor pdfTextExtractor;
-    private final UserService userService;
+    private final RecruitmentAccess access;
     private final CvUploadTransactions transactions;
     private final CvPdfWorker pdfWorker;
     private final CvNlpWorker nlpWorker;
@@ -59,62 +56,50 @@ public class CvController {
     private final UploadCleanupWorker cleanup;
     private final CvReviewService reviews;
 
-    private User currentUser(Authentication authentication) {
-        return SecurityUtils.requireUser(authentication, userService);
-    }
-    
     /**
      * Upload multiple CV files for a job
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('CV_UPLOAD')")
     @Operation(summary = "Upload CVs", description = "Upload multiple PDF CV files for a job")
     public ResponseEntity<List<CvUploadResult>> uploadCvs(
             @RequestParam("jobId") Long jobId,
             @RequestParam("files") List<MultipartFile> files,
             Authentication authentication) {
         
-        return ResponseEntity.accepted().body(cvUploadService.uploadCvs(
-                jobId, files, SecurityUtils.scopedWriteUserId(currentUser(authentication))));
+        return ResponseEntity.accepted().body(cvUploadService.uploadCvs(jobId, files, access.jobOwnerScope(jobId, authentication)));
     }
 
     @GetMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('CV_READ')")
     public CvStatusResponse status(@PathVariable Long id, Authentication authentication) {
-        return transactions.getStatus(id, SecurityUtils.scopedReadUserId(currentUser(authentication)));
+        return transactions.getStatus(id, access.cvOwnerScope(id, authentication));
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('CV_READ')")
     public CvQueueResponse list(@RequestParam Long jobId, @RequestParam(required = false) CVStatus status,
                                 @RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "10") int size, Authentication auth) {
-        return queries.list(jobId, SecurityUtils.scopedReadUserId(currentUser(auth)), status, page, size);
+        return queries.list(jobId, access.jobOwnerScope(jobId, auth), status, page, size);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('CV_READ')")
     public CvExtractionDetail detail(@PathVariable Long id, Authentication auth) {
-        return queries.detail(id, SecurityUtils.scopedReadUserId(currentUser(auth)));
+        return queries.detail(id, access.cvOwnerScope(id, auth));
     }
 
     @GetMapping("/{id}/review")
-    @PreAuthorize("hasAuthority('CV_READ')")
     public CvReviewResponse review(@PathVariable Long id, Authentication auth) {
-        return reviews.get(id, SecurityUtils.scopedReadUserId(currentUser(auth)));
+        return reviews.get(id, access.cvOwnerScope(id, auth));
     }
 
     @PutMapping("/{id}/review")
-    @PreAuthorize("hasAuthority('CV_REVIEW')")
     public CvReviewResponse review(@PathVariable Long id, @RequestBody CvReviewRequest request, Authentication auth) {
-        return reviews.save(id, SecurityUtils.scopedReadUserId(currentUser(auth)), request);
+        return reviews.save(id, access.cvOwnerScope(id, auth), request);
     }
 
     @GetMapping(value = "/{id}/file", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("hasAuthority('CV_READ')")
     public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody> file(
             @PathVariable Long id, Authentication auth) {
-        var file = queries.file(id, SecurityUtils.scopedReadUserId(currentUser(auth)));
+        var file = queries.file(id, access.cvOwnerScope(id, auth));
         java.io.InputStream input;
         try {
             input = storage.getFile(file.path());
@@ -129,17 +114,15 @@ public class CvController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('CV_DELETE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id, Authentication auth) {
-        String path = transactions.deleteCv(id, SecurityUtils.scopedWriteUserId(currentUser(auth)));
+        String path = transactions.deleteCv(id, access.cvOwnerScope(id, auth));
         cleanup.delete(path, true);
     }
 
     @PostMapping("/{id}/retry")
-    @PreAuthorize("hasAuthority('CV_UPLOAD')")
     public ResponseEntity<CvStatusResponse> retry(@PathVariable Long id, Authentication authentication) {
-        CvStatusResponse status = transactions.retry(id, SecurityUtils.scopedWriteUserId(currentUser(authentication)));
+        CvStatusResponse status = transactions.retry(id, access.cvOwnerScope(id, authentication));
         if (Boolean.TRUE.equals(status.getTextExtracted())) {
             nlpWorker.submit(id);
         } else {
@@ -150,7 +133,6 @@ public class CvController {
 
     @PostMapping(value = "/extract-test", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.TEXT_PLAIN_VALUE)
-    @PreAuthorize("hasAuthority('CV_UPLOAD')")
     @Operation(summary = "Thử trích văn bản CV từ một file PDF")
     public ResponseEntity<String> extractTest(@RequestPart("file") MultipartFile file) {
         String text;

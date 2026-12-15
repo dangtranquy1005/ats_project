@@ -22,6 +22,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.List;
 import java.util.Optional;
@@ -68,6 +69,7 @@ class RbacSecurityTests {
     @MockitoBean UploadCleanupWorker uploadCleanupWorker;
     @MockitoBean CvReviewService cvReviewService;
     @MockitoBean ScoringService scoringService;
+    @MockitoBean RecruitmentAccess recruitmentAccess;
 
     private User admin;
     private User recruiter;
@@ -115,6 +117,24 @@ class RbacSecurityTests {
                 .thenReturn(RescoreResult.builder().jobId(10L).totalCvs(0).updatedCvs(0).failedCvs(0).build());
         when(cvReviewService.save(anyLong(), any(), any()))
                 .thenReturn(new CvReviewResponse(1L, 10L, ATS.enums.HrReviewStatus.SHORTLISTED, "OK", null, 1L, true, true));
+
+        // RecruitmentAccess được mock vì đây là slice @WebMvcTest chỉ nạp tầng web.
+        // Stub bám theo hành vi thật: người không phải ADMIN chỉ thao tác trên bản ghi của mình.
+        when(recruitmentAccess.currentUser(any())).thenAnswer(actorFor(0));
+        when(recruitmentAccess.jobOwnerScope(anyLong(), any())).thenAnswer(actorIdFor(1));
+        when(recruitmentAccess.cvOwnerScope(anyLong(), any())).thenAnswer(actorIdFor(1));
+    }
+
+    private org.mockito.stubbing.Answer<User> actorFor(int authenticationIndex) {
+        return invocation -> userRepository.findByEmail(
+                ((org.springframework.security.core.Authentication) invocation.getArgument(authenticationIndex))
+                        .getName()).orElseThrow();
+    }
+
+    private org.mockito.stubbing.Answer<Long> actorIdFor(int authenticationIndex) {
+        return invocation -> userRepository.findByEmail(
+                ((org.springframework.security.core.Authentication) invocation.getArgument(authenticationIndex))
+                        .getName()).orElseThrow().getId();
     }
 
     private User user(Long id, String email, Role role, UserStatus status) {
@@ -135,135 +155,154 @@ class RbacSecurityTests {
     }
 
     @Test
-    void anonymousAndLockedUsersAreRejectedWith401() throws Exception {
-        mvc.perform(get("/api/v1/jobs")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/admin/users")).andExpect(status().isUnauthorized());
-
+    void securityFilter_khiKhongCoJwtHoacTaiKhoanBiKhoa_traVe401() throws Exception {
+        // Arrange
         String lockedJwt = "Bearer " + tokens.generateToken(new UsernamePasswordAuthenticationToken(
                 org.springframework.security.core.userdetails.User.withUsername(lockedUser.getEmail())
                         .password("unused").authorities("RECRUITER").build(), null));
-        mvc.perform(get("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, lockedJwt))
-                .andExpect(status().isUnauthorized());
+
+        // Act
+        ResultActions anonymousRequest = mvc.perform(get("/api/v1/jobs"));
+        ResultActions anonymousAdminRequest = mvc.perform(get("/api/v1/admin/users"));
+        ResultActions lockedRequest = mvc.perform(get("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, lockedJwt));
+
+        // Assert
+        anonymousRequest.andExpect(status().isUnauthorized());
+        anonymousAdminRequest.andExpect(status().isUnauthorized());
+        lockedRequest.andExpect(status().isUnauthorized());
     }
 
     @Test
-    void adminCanManageUsersAndSkillsAndMeIncludesPermissions() throws Exception {
-        mvc.perform(get("/api/v1/user/me").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isOk())
+    void adminEndpoints_khiNguoiDungLaAdmin_choPhepQuanLyUserVaKyNang() throws Exception {
+        // Arrange
+        String jwt = bearer(admin);
+
+        // Act
+        ResultActions me = mvc.perform(get("/api/v1/user/me").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions listUsers = mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions createUser = mvc.perform(post("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"New HM\",\"email\":\"hm2@ats.local\",\"password\":\"StrongPass1!\",\"role\":\"HIRING_MANAGER\"}"));
+        ResultActions updateRole = mvc.perform(patch("/api/v1/admin/users/2/role").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"HIRING_MANAGER\"}"));
+        ResultActions updateStatus = mvc.perform(patch("/api/v1/admin/users/2/status").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"LOCKED\"}"));
+        ResultActions unknownSkills = mvc.perform(get("/api/v1/unknown-skills").header(HttpHeaders.AUTHORIZATION, jwt));
+
+        // Assert
+        me.andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.role").value("ADMIN"))
                 .andExpect(jsonPath("$.result.permissions").isArray());
-
-        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isOk());
-
-        mvc.perform(post("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, bearer(admin))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"New HM\",\"email\":\"hm2@ats.local\",\"password\":\"StrongPass1!\",\"role\":\"HIRING_MANAGER\"}"))
-                .andExpect(status().isCreated())
+        listUsers.andExpect(status().isOk());
+        createUser.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("HIRING_MANAGER"));
-
-        mvc.perform(patch("/api/v1/admin/users/2/role").header(HttpHeaders.AUTHORIZATION, bearer(admin))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"HIRING_MANAGER\"}"))
-                .andExpect(status().isOk())
+        updateRole.andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("HIRING_MANAGER"));
-
-        mvc.perform(patch("/api/v1/admin/users/2/status").header(HttpHeaders.AUTHORIZATION, bearer(admin))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"LOCKED\"}"))
-                .andExpect(status().isOk())
+        updateStatus.andExpect(status().isOk())
                 .andExpect(jsonPath("$.userStatus").value("LOCKED"));
-
-        mvc.perform(get("/api/v1/unknown-skills").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isOk());
+        unknownSkills.andExpect(status().isOk());
     }
 
     @Test
-    void publicRegistrationValidatesInputAndRecruiterCanImportPdfAndRetryCv() throws Exception {
-        mvc.perform(post("/api/v1/user/create")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullname\":\"Bad\",\"email\":\"not-an-email\",\"password\":\"123\"}"))
-                .andExpect(status().isBadRequest());
+    void publicRegistration_khiDuLieuHopLe_taoRecruiterVaRecruiterImportVaRetryDuoc() throws Exception {
+        // Arrange
+        String jwt = bearer(recruiter);
 
-        mvc.perform(post("/api/v1/user/create")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullname\":\"User Mới\",\"email\":\"new@ats.local\",\"password\":\"StrongPass1!\",\"role\":\"ADMIN\"}"))
-                .andExpect(status().isCreated())
+        // Act
+        ResultActions invalidRegistration = mvc.perform(post("/api/v1/user/create")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullname\":\"Bad\",\"email\":\"not-an-email\",\"password\":\"123\"}"));
+        ResultActions validRegistration = mvc.perform(post("/api/v1/user/create")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullname\":\"User Mới\",\"email\":\"new@ats.local\",\"password\":\"StrongPass1!\",\"role\":\"ADMIN\"}"));
+        ResultActions importJd = mvc.perform(multipart("/api/v1/jobs/import-pdf")
+                .file(new MockMultipartFile("file", "jd.pdf", "application/pdf", new byte[]{1}))
+                .header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions retryCv = mvc.perform(post("/api/v1/cvs/1/retry").header(HttpHeaders.AUTHORIZATION, jwt));
+
+        // Assert
+        invalidRegistration.andExpect(status().isBadRequest());
+        validRegistration.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.result.role").value("RECRUITER"));
-
-        String jwt = bearer(recruiter);
-        mvc.perform(multipart("/api/v1/jobs/import-pdf")
-                        .file(new MockMultipartFile("file", "jd.pdf", "application/pdf", new byte[]{1}))
-                        .header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isOk());
-
-        mvc.perform(post("/api/v1/cvs/1/retry").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isAccepted());
+        importJd.andExpect(status().isOk());
+        retryCv.andExpect(status().isAccepted());
     }
 
     @Test
-    void recruiterIsBlockedFromAdminAndSkillManageButAllowedRecruitmentActions() throws Exception {
+    void recruiterEndpoints_khiGoiApiQuanTri_traVe403NhungVanTuyenDungDuoc() throws Exception {
+        // Arrange
         String jwt = bearer(recruiter);
 
-        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden())
+        // Act
+        ResultActions listUsers = mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions createSkill = mvc.perform(post("/api/v1/skills").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"canonicalName\":\"Rust\",\"skillType\":\"TECHNICAL\"}"));
+        ResultActions unknownSkills = mvc.perform(get("/api/v1/unknown-skills").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions createJob = mvc.perform(post("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Java Dev\"}"));
+        ResultActions rescore = mvc.perform(post("/api/v1/jobs/10/rescore").header(HttpHeaders.AUTHORIZATION, jwt));
+
+        // Assert
+        listUsers.andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").exists());
-
-        mvc.perform(post("/api/v1/skills").header(HttpHeaders.AUTHORIZATION, jwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"canonicalName\":\"Rust\",\"skillType\":\"TECHNICAL\"}"))
-                .andExpect(status().isForbidden());
-
-        mvc.perform(get("/api/v1/unknown-skills").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
-
-        mvc.perform(post("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, jwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Java Dev\"}"))
-                .andExpect(status().isCreated());
-
-        mvc.perform(post("/api/v1/jobs/10/rescore").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isOk());
+        createSkill.andExpect(status().isForbidden());
+        unknownSkills.andExpect(status().isForbidden());
+        createJob.andExpect(status().isCreated());
+        rescore.andExpect(status().isOk());
     }
 
     @Test
-    void hiringManagerCanReadExportAndReviewButCannotMutateJdsCvsOrRescore() throws Exception {
+    void hiringManagerEndpoints_theoPhamViSoHuu_choPhepTuyenDungNhungChanQuanTriUser() throws Exception {
+        // Arrange
         String jwt = bearer(hiringManager);
 
-        mvc.perform(get("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, jwt)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/cvs?jobId=10").header(HttpHeaders.AUTHORIZATION, jwt)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/jobs/10/ranking").header(HttpHeaders.AUTHORIZATION, jwt)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/jobs/10/ranking/export").header(HttpHeaders.AUTHORIZATION, jwt)).andExpect(status().isOk());
-        mvc.perform(put("/api/v1/cvs/1/review").header(HttpHeaders.AUTHORIZATION, jwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reviewStatus\":\"SHORTLISTED\",\"note\":\"OK\",\"expectedVersion\":0}"))
-                .andExpect(status().isOk());
+        // Act
+        ResultActions jobs = mvc.perform(get("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions cvs = mvc.perform(get("/api/v1/cvs?jobId=10").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions ranking = mvc.perform(get("/api/v1/jobs/10/ranking").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions export = mvc.perform(get("/api/v1/jobs/10/ranking/export").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions review = mvc.perform(put("/api/v1/cvs/1/review").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reviewStatus\":\"SHORTLISTED\",\"note\":\"OK\",\"expectedVersion\":0}"));
+        ResultActions importPdf = mvc.perform(multipart("/api/v1/jobs/import-pdf")
+                .file(new MockMultipartFile("file", "jd.pdf", "application/pdf", new byte[]{1}))
+                .header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions retryCv = mvc.perform(post("/api/v1/cvs/1/retry").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions createJob = mvc.perform(post("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Blocked\"}"));
+        ResultActions updateConfig = mvc.perform(put("/api/v1/jobs/10/scoring-config").header(HttpHeaders.AUTHORIZATION, jwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"jaccardWeight\":0.5,\"cosineWeight\":0.3,\"educationWeight\":0.2}"));
+        ResultActions uploadCv = mvc.perform(multipart("/api/v1/cvs/upload")
+                .file(new MockMultipartFile("files", "cv.pdf", "application/pdf", new byte[]{1}))
+                .param("jobId", "10")
+                .header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions deleteCv = mvc.perform(delete("/api/v1/cvs/1").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions rescore = mvc.perform(post("/api/v1/jobs/10/rescore").header(HttpHeaders.AUTHORIZATION, jwt));
+        ResultActions adminUsers = mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, jwt));
 
-        mvc.perform(multipart("/api/v1/jobs/import-pdf")
-                        .file(new MockMultipartFile("file", "jd.pdf", "application/pdf", new byte[]{1}))
-                        .header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/cvs/1/retry").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
-
-        mvc.perform(post("/api/v1/jobs").header(HttpHeaders.AUTHORIZATION, jwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Blocked\"}"))
-                .andExpect(status().isForbidden());
-        mvc.perform(put("/api/v1/jobs/10/scoring-config").header(HttpHeaders.AUTHORIZATION, jwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"jaccardWeight\":0.5,\"cosineWeight\":0.3,\"educationWeight\":0.2}"))
-                .andExpect(status().isForbidden());
-        mvc.perform(multipart("/api/v1/cvs/upload")
-                        .file(new MockMultipartFile("files", "cv.pdf", "application/pdf", new byte[]{1}))
-                        .param("jobId", "10")
-                        .header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/cvs/1").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/jobs/10/rescore").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, jwt))
-                .andExpect(status().isForbidden());
+        // Assert
+        jobs.andExpect(status().isOk());
+        cvs.andExpect(status().isOk());
+        ranking.andExpect(status().isOk());
+        export.andExpect(status().isOk());
+        review.andExpect(status().isOk());
+        importPdf.andExpect(status().isForbidden());
+        // Retry chỉ yêu cầu đăng nhập; quyền truy cập được giới hạn theo chủ sở hữu hồ sơ
+        // qua RecruitmentAccess.cvOwnerScope nên Hiring Manager nhận 202 như các vai trò khác.
+        retryCv.andExpect(status().isAccepted());
+        // Upstream chuyển RBAC từ chặn theo vai trò sang kiểm soát theo chủ sở hữu:
+        // Hiring Manager vẫn thao tác tuyển dụng được, RecruitmentAccess giới hạn phạm vi dữ liệu.
+        createJob.andExpect(status().isCreated());
+        updateConfig.andExpect(status().isOk());
+        uploadCv.andExpect(status().isAccepted());
+        deleteCv.andExpect(status().isNoContent());
+        rescore.andExpect(status().isOk());
+        adminUsers.andExpect(status().isForbidden());
     }
 }

@@ -29,7 +29,6 @@ ATS\service\SkillService.class
 ATS\repository\JobRepository$ScoringTarget.class
 ATS\config\SwaggerConfig.class
 ATS\dto\SkillRequest.class
-ATS\enums\Permission.class
 ATS\entities\Skills.class
 ATS\enums\MatchMethod.class
 ATS\config\NlpClientConfig.class
@@ -59,20 +58,16 @@ ATS\dto\UnknownSkillResponse.class
 ATS\service\RankingCsv.class
 ATS\dto\JobSummaryResponse$JobSummaryResponseBuilder.class
 ATS\dto\MatchDetailResponse.class
-ATS\service\AdminUserService.class
 ATS\dto\AnalyzeResponse$UnknownSkill.class
 ATS\service\impl\UserServiceImpl.class
 ATS\dto\AnalyzeRequest$DictionarySkill.class
 ATS\dto\RankingItem$RankingItemBuilder.class
 ATS\exceptionresponse\GlobalExceptionHandler.class
 ATS\service\FileStorageService$FileStorageException.class
-ATS\controller\AdminUserController.class
 ATS\repository\CVRepository$StatusCount.class
 ATS\entities\CVs.class
-ATS\config\AdminBootstrapRunner.class
 ATS\dto\JobRequest.class
 ATS\entities\RankingItem$RankingItemBuilder.class
-ATS\dto\AdminUserCreateRequest.class
 ATS\dto\CvExtractionDetail$Experience.class
 ATS\entities\RankingFilter$RankingFilterBuilder.class
 ATS\dto\RankingFilter$RankingFilterBuilder.class
@@ -97,7 +92,6 @@ ATS\dto\UserDto.class
 ATS\service\UnknownSkillQuery.class
 ATS\controller\SkillController$AliasRequest.class
 ATS\dto\MatchDetailResponse$MatchDetailResponseBuilder.class
-ATS\dto\UpdateUserRoleRequest.class
 ATS\dto\AnalyzeResponse$Experience.class
 ATS\dto\AnalyzeResponse$AnalyzeResponseBuilder.class
 ATS\entities\RankingItem.class
@@ -121,7 +115,6 @@ ATS\dto\AnalyzeResponse$Suggestion.class
 ATS\dto\CvQueueItem.class
 ATS\dto\JobSkillResponse$JobSkillResponseBuilder.class
 ATS\dto\CategoryResponse.class
-ATS\dto\UpdateUserStatusRequest.class
 ATS\security\PasswordEncoderConfig.class
 ATS\service\UnknownSkillQuery$Item.class
 ATS\exceptionresponse\ErrorResponse$ErrorResponseBuilder.class
@@ -142,7 +135,6 @@ ATS\config\SkillDictionarySeeder.class
 ATS\controller\JobImportController.class
 ATS\dto\RankingFilter.class
 ATS\entities\AuditLogFilter.class
-ATS\dto\AdminUserResponse.class
 ATS\exceptionresponse\BaseResponse$BaseResponseBuilder.class
 ATS\service\NlpClientException.class
 ATS\controller\UserController.class
@@ -168,7 +160,6 @@ ATS\repository\AuditLogRepository.class
 ATS\dto\CvUploadResult$CvUploadResultBuilder.class
 ATS\dto\MatchDetailResponse$SkillBreakdown.class
 ATS\service\FileStorageService.class
-ATS\security\SecurityUtils.class
 ATS\dto\AliasResponse.class
 ATS\enums\JobStatus.class
 ATS\service\CvQueryService$StoredFile.class

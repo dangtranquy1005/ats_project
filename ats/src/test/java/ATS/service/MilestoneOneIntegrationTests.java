@@ -70,9 +70,21 @@ class MilestoneOneIntegrationTests {
     }
 
     @Test @SuppressWarnings("unchecked")
-    void sessionAndJobCriteriaPersistAndRejectPartialUpdates() {
+    void sessionAndJobCriteria_khiTaoVaLuuTieuChi_luuDungVaTuChoiCapNhatMotPhan() {
+        // Arrange
         RestClient client = registerAndLogin();
+        Long skillId = skills.findAll().get(0).getSkillId();
+        Map<String, Object> body = new HashMap<>(Map.of("title", "Milestone fixture", "description", "Initial description",
+                "minExperienceYears", 0, "requiredSkills", List.of(Map.of("skillId", skillId, "mandatory", false, "weight", 2.5))));
+        body.put("educationRequirements", "Đại học");
+
+        // Act
         Map<String, Object> me = client.get().uri("/api/v1/user/me").retrieve().body(Map.class);
+        JobResponse created = client.post().uri("/api/v1/jobs").body(body).retrieve().body(JobResponse.class);
+        String path = "/api/v1/jobs/" + created.getJobId();
+        JobDetailResponse loaded = client.get().uri(path).retrieve().body(JobDetailResponse.class);
+
+        // Assert
         Map<String, Object> profile = (Map<String, Object>) me.get("result");
         assertEquals("Mốc một", profile.get("fullName"));
         assertFalse(profile.containsKey("password"));
@@ -80,51 +92,53 @@ class MilestoneOneIntegrationTests {
         assertEquals(401, anonymous.get().uri("/api/v1/user/me").<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
         assertEquals(401, anonymous.get().uri("/api/v1/user/me").header(HttpHeaders.AUTHORIZATION, "Bearer invalid")
                 .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-
-        Long skillId = skills.findAll().get(0).getSkillId();
-        Map<String, Object> body = new HashMap<>(Map.of("title", "Milestone fixture", "description", "Initial description",
-                "minExperienceYears", 0, "requiredSkills", List.of(Map.of("skillId", skillId, "mandatory", false, "weight", 2.5))));
-        body.put("educationRequirements", "Đại học");
-        JobResponse created = client.post().uri("/api/v1/jobs").body(body).retrieve().body(JobResponse.class);
         assertEquals("UNIVERSITY", created.getEducationRequirements());
-        String path = "/api/v1/jobs/" + created.getJobId();
-        JobDetailResponse loaded = client.get().uri(path).retrieve().body(JobDetailResponse.class);
         assertEquals(0, loaded.getMinExperienceYears());
         assertEquals("UNIVERSITY", loaded.getEducationRequirements());
         assertEquals(2.5, loaded.getRequiredSkills().get(0).getWeight());
         assertFalse(loaded.getRequiredSkills().get(0).isMandatory());
 
+        // Act — cập nhật với kỹ năng không tồn tại phải rollback cả create lẫn update.
         body.put("title", "Must roll back");
         body.put("requiredSkills", List.of(Map.of("skillId", Long.MAX_VALUE, "mandatory", true, "weight", 1)));
-        assertEquals(400, assertThrows(HttpClientErrorException.class, () -> client.put().uri(path).body(body)
-                .retrieve().toBodilessEntity()).getStatusCode().value());
+        int updateStatus = assertThrows(HttpClientErrorException.class, () -> client.put().uri(path).body(body)
+                .retrieve().toBodilessEntity()).getStatusCode().value();
+        int createStatus = assertThrows(HttpClientErrorException.class, () -> client.post().uri("/api/v1/jobs").body(body)
+                .retrieve().toBodilessEntity()).getStatusCode().value();
+
+        // Assert
+        assertEquals(400, updateStatus);
         assertEquals("Milestone fixture", client.get().uri(path).retrieve().body(JobDetailResponse.class).getTitle());
         // Việc tạo cũng phải rollback nếu một kỹ năng không tồn tại.
-        assertEquals(400, assertThrows(HttpClientErrorException.class, () -> client.post().uri("/api/v1/jobs").body(body)
-                .retrieve().toBodilessEntity()).getStatusCode().value());
+        assertEquals(400, createStatus);
         assertEquals(1, jobs.findByUserId(fixtureUsers.get(0), Pageable.unpaged()).getTotalElements());
 
+        // Act — cập nhật hợp lệ, đổi cấu hình chấm điểm và đóng JD.
         body.put("title", "Updated fixture");
         body.put("requiredSkills", List.of(Map.of("skillId", skillId, "mandatory", true, "weight", 0.5)));
         client.put().uri(path).body(body).retrieve().toBodilessEntity();
         loaded = client.get().uri(path).retrieve().body(JobDetailResponse.class);
+        client.put().uri(path + "/scoring-config").body(Map.of("jaccardWeight", 0.6, "cosineWeight", 0.3, "educationWeight", 0.1))
+                .retrieve().toBodilessEntity();
+        client.patch().uri(path + "/status").body(Map.of("status", "CLOSED")).retrieve().toBodilessEntity();
+        RestClient other = registerAndLogin();
+        int foreignStatus = other.get().uri(path).<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+        client.delete().uri(path).retrieve().toBodilessEntity();
+
+        // Assert
         assertEquals("Updated fixture", loaded.getTitle());
         assertEquals(0.5, loaded.getRequiredSkills().get(0).getWeight());
         assertTrue(loaded.getRequiredSkills().get(0).isMandatory());
-        client.put().uri(path + "/scoring-config").body(Map.of("jaccardWeight", 0.6, "cosineWeight", 0.3, "educationWeight", 0.1))
-                .retrieve().toBodilessEntity();
         assertEquals(0.6, client.get().uri(path + "/scoring-config").retrieve().body(ScoringConfigResponse.class).getJaccardWeight());
-        client.patch().uri(path + "/status").body(Map.of("status", "CLOSED")).retrieve().toBodilessEntity();
         assertEquals(ATS.enums.JobStatus.CLOSED, client.get().uri(path).retrieve().body(JobDetailResponse.class).getStatus());
-        RestClient other = registerAndLogin();
-        assertEquals(404, other.get().uri(path).<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        client.delete().uri(path).retrieve().toBodilessEntity();
+        assertEquals(404, foreignStatus);
         assertEquals(ATS.enums.JobStatus.CLOSED, client.get().uri(path).retrieve().body(JobDetailResponse.class).getStatus());
         assertTrue(jobs.existsById(created.getJobId()));
     }
 
     @Test
-    void deletingJobWithCvKeepsNlpSkillsScoreAndStoredFileReference() {
+    void jobDelete_khiJobDaCoCv_giuDuLieuNlpKyNangDiemVaFile() {
+        // Arrange
         RestClient client = registerAndLogin();
         var selectedSkill = skills.findAll().get(0);
         var job = client.post().uri("/api/v1/jobs")
@@ -144,12 +158,16 @@ class MilestoneOneIntegrationTests {
         scoring.rescore(job.getJobId(), fixtureUsers.get(0));
         var before = client.get().uri("/api/v1/cvs/" + cv.getCvId()).retrieve().body(CvExtractionDetail.class);
         String path = "/api/v1/jobs/" + job.getJobId();
+
+        // Act
         client.delete().uri(path).retrieve().toBodilessEntity();
         client.delete().uri(path).retrieve().toBodilessEntity();
-        assertEquals(ATS.enums.JobStatus.CLOSED, client.get().uri(path).retrieve().body(JobDetailResponse.class).getStatus());
         var after = client.get().uri("/api/v1/cvs/" + cv.getCvId()).retrieve().body(CvExtractionDetail.class);
-        assertEquals(before, after);
         var status = client.get().uri(path + "/scoring-status").retrieve().body(ScoringStatusResponse.class);
+
+        // Assert
+        assertEquals(ATS.enums.JobStatus.CLOSED, client.get().uri(path).retrieve().body(JobDetailResponse.class).getStatus());
+        assertEquals(before, after);
         assertEquals(1, status.currentCvs()); assertEquals(1, status.totalCvs());
         assertTrue(cvs.existsById(cv.getCvId()));
         org.mockito.Mockito.verify(storage, org.mockito.Mockito.never()).deleteFile(org.mockito.ArgumentMatchers.anyString());

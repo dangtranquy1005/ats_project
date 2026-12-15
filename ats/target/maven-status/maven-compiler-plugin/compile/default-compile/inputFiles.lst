@@ -100,6 +100,7 @@ C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\repository\Skill
 C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\repository\UserRepository.java
 C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\security\JwtAuthFilter.java
 C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\security\PasswordEncoderConfig.java
+C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\security\RecruitmentAccess.java
 C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\security\SecurityConfig.java
 C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\security\SecurityUtils.java
 C:\Users\Admin\StudioProjects\ats_project\ats\src\main\java\ATS\security\TokenProvider.java

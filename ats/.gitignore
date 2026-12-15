@@ -93,3 +93,10 @@ application.yml
 # Miscellaneous
 .history/
 *.orig
+
+# Local GitHub Actions runner
+/actions-runner/
+
+# Generated reports and temporary files
+/output/
+/tmp/

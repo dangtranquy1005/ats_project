@@ -118,10 +118,16 @@ class CvUploadIntegrationTests {
 
     @Test
     @Timeout(30)
-    void committedUploadRunsInBackgroundAndFailedPdfCanBeRetried() throws Exception {
-        var results = uploads.uploadCvs(job.getJobId(), List.of(validPdf(),
+    void uploadCvs_khiBatchCoFileLoi_fileTotChayNenVaFileLoiCoTheRetry() throws Exception {
+        // Arrange
+        List<org.springframework.web.multipart.MultipartFile> files = List.of(validPdf(),
                 new MockMultipartFile("files", "broken.pdf", "application/pdf", new byte[]{1, 2, 3}),
-                new MockMultipartFile("files", "wrong.docx", "application/octet-stream", new byte[]{1})), owner.getId());
+                new MockMultipartFile("files", "wrong.docx", "application/octet-stream", new byte[]{1}));
+
+        // Act
+        var results = uploads.uploadCvs(job.getJobId(), files, owner.getId());
+
+        // Assert
         assertEquals(List.of(true, true, false), results.stream().map(CvUploadResult::getSuccess).toList());
         Long good = results.get(0).getCvId();
         Long bad = results.get(1).getCvId();
@@ -139,7 +145,8 @@ class CvUploadIntegrationTests {
 
     @Test
     @Timeout(30)
-    void authenticatedHttpUploadAndStatusUseNormalEntryPoints() throws Exception {
+    void authenticatedHttpUpload_khiCoJwt_upload202VaStatus401KhiKhongXacThuc() throws Exception {
+        // Arrange
         String base = "http://127.0.0.1:" + environment.getProperty("local.server.port");
         var principal = org.springframework.security.core.userdetails.User
                 .withUsername(owner.getEmail()).password("unused").roles("RECRUITER").build();
@@ -152,8 +159,12 @@ class CvUploadIntegrationTests {
         form.add("files", new ByteArrayResource(pdf) {
             @Override public String getFilename() { return "valid.pdf"; }
         });
+
+        // Act
         var response = client.post().uri("/api/v1/cvs/upload").body(form)
                 .retrieve().toEntity(CvUploadResult[].class);
+
+        // Assert
         assertEquals(202, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertTrue(response.getBody()[0].getSuccess());
@@ -167,27 +178,36 @@ class CvUploadIntegrationTests {
     }
 
     @Test
-    void nlpSaveReplacesStructuredDataWithoutDuplicatingSkills() {
+    void nlpSave_khiLuuLanHai_thayTheDuLieuCuViTriKhongNhanDoiKyNang() {
+        // Arrange
         Long id = nlpFixture();
         nlpTransactions.saveResult(id, nlpResponse(id, "First"));
-        assertEquals(1, snapshot(id).skills());
-        assertEquals(1, snapshot(id).experiences());
+
+        // Act
         nlpTransactions.saveResult(id, nlpResponse(id, "Second"));
         var updated = snapshot(id);
+
+        // Assert
         assertEquals(CVStatus.PARSED, updated.status());
         assertEquals(1, updated.skills());
+        assertEquals(1, updated.experiences());
         assertEquals(1, updated.educations());
         assertEquals("Second", updated.name());
     }
 
     @Test
-    void failedNlpInsertRollsBackDeletionOfPreviousStructuredData() {
+    void failedNlpInsert_khiDuLieuKhongHopLe_rollbackVaGiuDuLieuCu() {
+        // Arrange
         Long id = nlpFixture();
         nlpTransactions.saveResult(id, nlpResponse(id, "Original"));
         var before = snapshot(id);
         AnalyzeResponse invalid = nlpResponse(id, "x".repeat(1000));
+
+        // Act
         assertThrows(RuntimeException.class, () -> nlpTransactions.saveResult(id, invalid));
         var after = snapshot(id);
+
+        // Assert
         assertEquals(before.skills(), after.skills());
         assertEquals(before.experiences(), after.experiences());
         assertEquals(before.educations(), after.educations());
@@ -234,7 +254,8 @@ class CvUploadIntegrationTests {
 
     @Test
     @Timeout(30)
-    void uploadReachesParsedThenCanBeScored() throws Exception {
+    void uploadCvs_khiHoanTatPdf_chuyenSangParsedVaCoTheChamDiem() throws Exception {
+        // Arrange
         Skills skill = skills.findDictionaryWithAliases().get(0);
         JobRequiredSkill required = new JobRequiredSkill();
         required.setJob(job);
@@ -245,8 +266,12 @@ class CvUploadIntegrationTests {
         job.setW1(1);
         job = jobs.saveAndFlush(job);
         var uploaded = uploads.uploadCvs(job.getJobId(), List.of(validPdf()), owner.getId()).get(0);
+
+        // Act
         Long id = uploaded.getCvId();
         await(() -> transactions.getStatus(id, owner.getId()).getStatus() == CVStatus.PARSED);
+
+        // Assert
         assertEquals(1, snapshot(id).skills());
         assertEquals(1, scoring.rescore(job.getJobId(), owner.getId()).getUpdatedCvs());
         assertEquals(1.0, scoring.getMatchDetail(id, owner.getId()).getSkillScore(), 1e-12);
@@ -254,7 +279,8 @@ class CvUploadIntegrationTests {
 
     @Test
     @Timeout(30)
-    void failedNlpCanRetryWithoutReadingPdfAgain() throws Exception {
+    void retryNlp_khiLanDauLoiHttp_thuLaiThanhCongKhongDocPdfLai() throws Exception {
+        // Arrange
         Long id = nlpFixture();
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
         doAnswer(invocation -> {
@@ -267,34 +293,49 @@ class CvUploadIntegrationTests {
         }).when(nlpClient).analyze(argThat(request -> request != null && id.equals(request.getCvId())));
         nlpWorker.submit(id);
         await(() -> transactions.getStatus(id, owner.getId()).getStatus() == CVStatus.PARSED_FAILED);
+
+        // Act
         var status = transactions.retry(id, owner.getId());
-        assertTrue(status.getTextExtracted());
         nlpWorker.submit(id);
         await(() -> transactions.getStatus(id, owner.getId()).getStatus() == CVStatus.PARSED);
+
+        // Assert
+        assertTrue(status.getTextExtracted());
         assertEquals(2, attempts.get());
         verify(storage, never()).getFile(anyString());
     }
 
     @Test
-    void databaseRegistrationFailureCompensatesUploadedObject() throws Exception {
+    void uploadCvs_khiDangKyDatabaseThatBai_donObjectDaUpload() throws Exception {
+        // Arrange
         // JD bị xóa sau kiểm tra đầu request và trước transaction tạo CV.
         doAnswer(invocation -> {
             objects.put(invocation.getArgument(1), new byte[]{1});
             jobs.deleteById(job.getJobId());
             return null;
         }).when(storage).uploadFile(any(), anyString());
+
+        // Act
         var result = uploads.uploadCvs(job.getJobId(), List.of(validPdf()), owner.getId()).get(0);
+
+        // Assert
         assertFalse(result.getSuccess());
         assertTrue(objects.isEmpty());
         paths.forEach(path -> assertFalse(pending.existsById(path)));
     }
 
     @Test
-    void failedCleanupSurvivesInDatabaseAndCanBeRetried() throws Exception {
+    void cleanup_khiXoaThatBai_giuTicketTrongDbVaCoTheThuLai() throws Exception {
+        // Arrange
         doThrow(new IllegalStateException("put failed")).when(storage).uploadFile(any(), anyString());
         doThrow(new IllegalStateException("delete failed")).when(storage).deleteFile(anyString());
-        assertFalse(uploads.uploadCvs(job.getJobId(), List.of(validPdf()), owner.getId()).get(0).getSuccess());
+
+        // Act
+        boolean success = uploads.uploadCvs(job.getJobId(), List.of(validPdf()), owner.getId()).get(0).getSuccess();
         String path = paths.iterator().next();
+
+        // Assert
+        assertFalse(success);
         assertTrue(pending.existsById(path));
         doNothing().when(storage).deleteFile(path);
         cleanup.delete(path, true);
@@ -328,7 +369,8 @@ class CvUploadIntegrationTests {
     }
 
     @Test
-    void scoringHttpRankingFiltersAndStaleResultsAreConsistent() {
+    void scoringHttp_khiRescore_rankingLocVaKetQuaCuNhatQuan() {
+        // Arrange
         var dictionary = skills.findAll();
         Skills mandatory = dictionary.get(0), optional = dictionary.get(1);
         for (Skills skill : List.of(mandatory, optional)) {
@@ -343,31 +385,35 @@ class CvUploadIntegrationTests {
         scoringFixture("Still processing", CVStatus.PARSING);
         scoringFixture("Broken PDF", CVStatus.PARSED_FAILED);
         RestClient client = queueClient(); String base = "/api/v1/jobs/" + job.getJobId();
+
+        // Act
         var before = client.get().uri(base + "/scoring-status").retrieve().body(ATS.dto.ScoringStatusResponse.class);
-        assertEquals(3, before.unscoredCvs()); assertEquals(0, before.currentCvs());
         var receipt = client.post().uri(base + "/rescore").retrieve().body(ATS.dto.RescoreResult.class);
-        assertEquals(3, receipt.getUpdatedCvs()); assertEquals(5, receipt.getTotalCvs());
         var status = client.get().uri(base + "/scoring-status").retrieve().body(ATS.dto.ScoringStatusResponse.class);
-        assertEquals(3, status.currentCvs()); assertEquals(2, status.passedCvs()); assertEquals(1, status.hardFailedCvs());
         var ranking = client.get().uri(base + "/ranking?page=0&size=1").retrieve().body(ATS.dto.PageResponse.class);
-        assertEquals(3L, ranking.getTotalElements()); assertEquals(3, ranking.getTotalPages());
         var csv = client.get().uri(base + "/ranking/export?size=1&minScore=0.8").retrieve().toEntity(String.class);
+        var first = (Map<?, ?>) ranking.getContent().get(0);
+        var second = client.get().uri(base + "/ranking?page=1&size=1").retrieve().body(ATS.dto.PageResponse.class);
+        var ascending = client.get().uri(base + "/ranking?sortOrder=ASC").retrieve().body(ATS.dto.PageResponse.class);
+        var failOnly = client.get().uri(base + "/ranking?passedHardFilter=false").retrieve().body(ATS.dto.PageResponse.class);
+        var detail = client.get().uri("/api/v1/cvs/" + partial.getCvId() + "/match").retrieve().body(ATS.dto.MatchDetailResponse.class);
+
+        // Assert
+        assertEquals(3, before.unscoredCvs()); assertEquals(0, before.currentCvs());
+        assertEquals(3, receipt.getUpdatedCvs()); assertEquals(5, receipt.getTotalCvs());
+        assertEquals(3, status.currentCvs()); assertEquals(2, status.passedCvs()); assertEquals(1, status.hardFailedCvs());
+        assertEquals(3L, ranking.getTotalElements()); assertEquals(3, ranking.getTotalPages());
         assertTrue(csv.getHeaders().getFirst("Content-Disposition").contains(".csv"));
         assertTrue(csv.getBody().contains("Complete")); assertFalse(csv.getBody().contains("Nguyễn Partial"));
         assertEquals(4, client.get().uri(base + "/ranking/export?size=1").retrieve().body(String.class).lines().count());
-        var first = (Map<?, ?>) ranking.getContent().get(0);
         assertEquals(complete.getCvId().longValue(), ((Number) first.get("cvId")).longValue());
-        var second = client.get().uri(base + "/ranking?page=1&size=1").retrieve().body(ATS.dto.PageResponse.class);
         assertEquals(2, ((Map<?, ?>) second.getContent().get(0)).get("rank"));
-        var ascending = client.get().uri(base + "/ranking?sortOrder=ASC").retrieve().body(ATS.dto.PageResponse.class);
         // Lọc cứng được ưu tiên, dù nhóm không đạt có điểm nhỏ nhất khi sắp tăng dần.
         assertEquals(partial.getCvId().longValue(), ((Number) ((Map<?, ?>) ascending.getContent().get(0)).get("cvId")).longValue());
         assertEquals(1L, client.get().uri(base + "/ranking?minScore=0.8&maxScore=1").retrieve().body(ATS.dto.PageResponse.class).getTotalElements());
         assertEquals(1L, client.get().uri(base + "/ranking?query=nguyen&passedHardFilter=true").retrieve().body(ATS.dto.PageResponse.class).getTotalElements());
-        var failOnly = client.get().uri(base + "/ranking?passedHardFilter=false").retrieve().body(ATS.dto.PageResponse.class);
         assertEquals(failed.getCvId().longValue(), ((Number) ((Map<?, ?>) failOnly.getContent().get(0)).get("cvId")).longValue());
         assertEquals(400, client.get().uri(base + "/ranking?minScore=80").<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        var detail = client.get().uri("/api/v1/cvs/" + partial.getCvId() + "/match").retrieve().body(ATS.dto.MatchDetailResponse.class);
         assertEquals(0.75, detail.getSkillScore()); assertEquals(1, detail.getWeights().skill());
         assertEquals(2, detail.getSkillBreakdown().size());
         client.put().uri(base + "/scoring-config").body(Map.of("jaccardWeight", 0.5, "cosineWeight", 0.3, "educationWeight", 0.2)).retrieve().toBodilessEntity();
@@ -386,7 +432,8 @@ class CvUploadIntegrationTests {
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + jwt).build();
     }
 
-    @Test void automaticWorkerScoresPersistedReadyCvsAndRefreshesAfterCriteriaChange() {
+    @Test void autoScoringWorker_khiChamDiemTuDong_lamMoiSauKhiDoiTieuChiVaGiuReview() {
+        // Arrange
         var skill=skills.findAll().get(0);
         JobRequiredSkill required=new JobRequiredSkill();required.setJob(job);required.setSkill(skill);required.setWeight(1.0);
         job.getRequiredSkills().add(required);job.setW1(1);job=jobs.saveAndFlush(job);
@@ -400,7 +447,11 @@ class CvUploadIntegrationTests {
         var fixtureJobs=mock(JobRepository.class);
         when(fixtureJobs.findJobsNeedingScoring(anyString(),anyLong(),any())).thenReturn(targets);
         var autoScoring=new AutoScoringWorker(fixtureJobs,scoring);
+
+        // Act
         autoScoring.processPending();
+
+        // Assert
         assertEquals(CVStatus.SCORED,transactions.getStatus(id,owner.getId()).getStatus());
         var first=scoring.getMatchDetail(id,owner.getId());assertEquals(1.0,first.getOverallScore());
         var client=queueClient();
@@ -417,7 +468,8 @@ class CvUploadIntegrationTests {
         assertEquals(1,scoring.getScoringStatus(job.getJobId(),owner.getId()).currentCvs());
     }
 
-    @Test void jobImportIsAuthenticatedAndReturnsDraftWithoutCreatingAJob() throws Exception {
+    @Test void jobImport_khiCoXacThuc_traVeDraftKhongTaoJobVa401KhiKhongJwt() throws Exception {
+        // Arrange
         var expected=new ATS.dto.JobDraftResponse("Java Developer","Original job text",2,"UNIVERSITY",
                 List.of(new ATS.dto.JobDraftResponse.Skill(1L,"Java",true,1.0,"Required Java")),List.of("Review first"),null,null);
         when(jobImports.analyze(any())).thenReturn(expected);
@@ -426,7 +478,11 @@ class CvUploadIntegrationTests {
             @Override public String getFilename(){return "job.pdf";}
         });
         long count=jobs.findByUserId(owner.getId(),org.springframework.data.domain.Pageable.unpaged()).getTotalElements();
+
+        // Act
         var actual=queueClient().post().uri("/api/v1/jobs/import-pdf").body(form).retrieve().body(ATS.dto.JobDraftResponse.class);
+
+        // Assert
         assertEquals(expected,actual);
         assertEquals(count,jobs.findByUserId(owner.getId(),org.springframework.data.domain.Pageable.unpaged()).getTotalElements());
         assertEquals(401,RestClient.create("http://127.0.0.1:"+environment.getProperty("local.server.port"))
@@ -435,13 +491,16 @@ class CvUploadIntegrationTests {
     }
 
     @Test
-    void dictionaryAdminWorkflowPersistsAliasesAndUnknownEntriesRequireExplicitSelection() {
+    void dictionaryAdmin_khiAdmin_thaoTacAliasVaKyNangLaChonTuDong() {
+        // Arrange
         RestClient client=queueClient();
         assertEquals(403,client.post().uri("/api/v1/skills").body(Map.of("canonicalName","Forbidden","skillType","TECHNICAL"))
                 .<Integer>exchange((req,res)->res.getStatusCode().value()).intValue());
         assertEquals(403,client.get().uri("/api/v1/unknown-skills").<Integer>exchange((req,res)->res.getStatusCode().value()).intValue());
         owner.setRole(Role.ADMIN);users.saveAndFlush(owner);
         String prefix="Fixture-"+UUID.randomUUID();Long categoryId=null,skillId=null;
+
+        // Act
         try {
             var category=client.post().uri("/api/v1/skill-categories").body(Map.of("categoryName",prefix))
                     .retrieve().body(ATS.dto.CategoryResponse.class);categoryId=category.getCategoryId();
@@ -480,76 +539,95 @@ class CvUploadIntegrationTests {
     }
 
     @Test
-    void reviewRoundTripSurvivesRescoringAndAppearsInRankingAndQueue() {
+    void review_khiLuuVaRescore_giuGhiChuVaHienTrongRankingQueue() {
+        // Arrange
         Skills skill = skills.findAll().get(0);
         JobRequiredSkill required = new JobRequiredSkill(); required.setJob(job); required.setSkill(skill);
         required.setWeight(1.0); job.getRequiredSkills().add(required);
         job.setW1(1); job = jobs.saveAndFlush(job);
         Long id = scoringFixture("Review candidate", CVStatus.PARSED, skill).getCvId();
         RestClient client = queueClient(); String path = "/api/v1/cvs/" + id + "/review";
-        var initial = client.get().uri(path).retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertEquals(HrReviewStatus.PENDING, initial.reviewStatus()); assertEquals(0, initial.version());
-        assertTrue(initial.canReview()); assertTrue(initial.canEdit()); assertEquals("", initial.note());
         String note = "Ứng viên phù hợp. Cần hỏi thêm lịch nhận việc.\n<script>plain text</script>";
+
+        // Act
+        var initial = client.get().uri(path).retrieve().body(ATS.dto.CvReviewResponse.class);
         var saved = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.SHORTLISTED, note, 0L))
                 .retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertEquals(1, saved.version()); assertNotNull(saved.reviewedAt());
         var same = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.SHORTLISTED, note, 1L))
                 .retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertEquals(1, same.version());
-        assertEquals(409, client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.REJECTED, "stale", 0L))
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
+        int stale = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.REJECTED, "stale", 0L))
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
         var edited = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.SHORTLISTED, note + " ✓", 1L))
                 .retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertEquals(saved.reviewedAt(), edited.reviewedAt()); assertEquals(2, edited.version());
         client.post().uri("/api/v1/jobs/" + job.getJobId() + "/rescore").retrieve().toBodilessEntity();
         var read = client.get().uri(path).retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertEquals(edited, read);
-        assertEquals(CVStatus.SCORED, transactions.getStatus(id, owner.getId()).getStatus());
         var filtered = client.get().uri("/api/v1/jobs/" + job.getJobId() + "/ranking?reviewStatus=SHORTLISTED")
                 .retrieve().body(ATS.dto.PageResponse.class);
+        var queue = client.get().uri("/api/v1/cvs?jobId=" + job.getJobId()).retrieve().body(ATS.dto.CvQueueResponse.class);
+        var reset = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, note, 2L))
+                .retrieve().body(ATS.dto.CvReviewResponse.class);
+
+        // Assert
+        assertEquals(HrReviewStatus.PENDING, initial.reviewStatus()); assertEquals(0, initial.version());
+        assertTrue(initial.canReview()); assertTrue(initial.canEdit()); assertEquals("", initial.note());
+        assertEquals(1, saved.version()); assertNotNull(saved.reviewedAt());
+        assertEquals(1, same.version());
+        assertEquals(409, stale);
+        assertEquals(saved.reviewedAt(), edited.reviewedAt()); assertEquals(2, edited.version());
+        assertEquals(edited, read);
+        assertEquals(CVStatus.SCORED, transactions.getStatus(id, owner.getId()).getStatus());
         assertEquals(1L, filtered.getTotalElements());
         assertEquals("SHORTLISTED", ((Map<?, ?>) filtered.getContent().get(0)).get("reviewStatus"));
         assertEquals(0L, client.get().uri("/api/v1/jobs/" + job.getJobId() + "/ranking?reviewStatus=REJECTED")
                 .retrieve().body(ATS.dto.PageResponse.class).getTotalElements());
-        var queue = client.get().uri("/api/v1/cvs?jobId=" + job.getJobId()).retrieve().body(ATS.dto.CvQueueResponse.class);
         assertEquals(HrReviewStatus.SHORTLISTED, queue.items().get(0).reviewStatus());
-        var reset = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, note, 2L))
-                .retrieve().body(ATS.dto.CvReviewResponse.class);
         assertEquals(3, reset.version()); assertNull(reset.reviewedAt()); assertEquals(note, reset.note());
     }
 
     @Test
-    void reviewValidatesInputAndProcessingStateAndClosedJobIsReadOnly() {
+    void review_khiDuLieuSaiHoacJobDong_traLoiVaChiDoc() {
+        // Arrange
         Long id = scoringFixture("Processing review", CVStatus.PARSING).getCvId();
         RestClient client = queueClient(); String path = "/api/v1/cvs/" + id + "/review";
+
+        // Act
         var initial = client.get().uri(path).retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertFalse(initial.canReview()); assertTrue(initial.canEdit());
-        assertEquals(409, client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.SHORTLISTED, "", 0L))
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        assertEquals(400, client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, "x".repeat(5001), 0L))
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        assertEquals(400, client.put().uri(path).body(Map.of("reviewStatus", "INVALID", "note", "", "expectedVersion", 0))
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        assertEquals(400, client.put().uri(path).body(Map.of("reviewStatus", "PENDING", "note", ""))
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
+        int processingConflict = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.SHORTLISTED, "", 0L))
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+        int longNote = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, "x".repeat(5001), 0L))
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+        int invalidStatus = client.put().uri(path).body(Map.of("reviewStatus", "INVALID", "note", "", "expectedVersion", 0))
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+        int missingVersion = client.put().uri(path).body(Map.of("reviewStatus", "PENDING", "note", ""))
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
         var saved = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, "Ghi chú trước", 0L))
                 .retrieve().body(ATS.dto.CvReviewResponse.class);
-        assertEquals(1, saved.version());
         // Đóng qua API thật; hồ sơ và ghi chú được giữ lại.
         client.delete().uri("/api/v1/jobs/" + job.getJobId()).retrieve().toBodilessEntity();
         var read = client.get().uri(path).retrieve().body(ATS.dto.CvReviewResponse.class);
+        int closedConflict = client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, "overwrite", 1L))
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+        int notFound = client.get().uri("/api/v1/cvs/" + Long.MAX_VALUE + "/review")
+                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+        int unauthenticated = RestClient.create("http://127.0.0.1:" + environment.getProperty("local.server.port"))
+                .get().uri(path).<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
+
+        // Assert
+        assertFalse(initial.canReview()); assertTrue(initial.canEdit());
+        assertEquals(409, processingConflict);
+        assertEquals(400, longNote);
+        assertEquals(400, invalidStatus);
+        assertEquals(400, missingVersion);
+        assertEquals(1, saved.version());
         assertFalse(read.canEdit()); assertFalse(read.canReview()); assertEquals("Ghi chú trước", read.note());
-        assertEquals(409, client.put().uri(path).body(new ATS.dto.CvReviewRequest(HrReviewStatus.PENDING, "overwrite", 1L))
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        assertEquals(404, client.get().uri("/api/v1/cvs/" + Long.MAX_VALUE + "/review")
-                .<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        assertEquals(401, RestClient.create("http://127.0.0.1:" + environment.getProperty("local.server.port"))
-                .get().uri(path).<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
+        assertEquals(409, closedConflict);
+        assertEquals(404, notFound);
+        assertEquals(401, unauthenticated);
     }
 
     @Test @Timeout(30)
-    void simultaneousReviewSavesAllowOnlyOneWriterForTheSameVersion() throws Exception {
+    void review_khiLuuDongThoiCungVersion_chiMotGhiThanhCong() throws Exception {
+        // Arrange
         Long id = scoringFixture("Concurrent review", CVStatus.PARSED).getCvId();
         var start = new java.util.concurrent.CountDownLatch(1);
         java.util.function.Function<String, Integer> save = note -> {
@@ -558,30 +636,39 @@ class CvUploadIntegrationTests {
                     .body(new ATS.dto.CvReviewRequest(HrReviewStatus.SHORTLISTED, note, 0L))
                     .exchange((req, res) -> res.getStatusCode().value());
         };
+
+        // Act
         var a = java.util.concurrent.CompletableFuture.supplyAsync(() -> save.apply("Cửa sổ A"));
         var b = java.util.concurrent.CompletableFuture.supplyAsync(() -> save.apply("Cửa sổ B"));
         start.countDown();
+
+        // Assert
         assertEquals(Set.of(200, 409), Set.of(a.get(), b.get()));
         var read = queueClient().get().uri("/api/v1/cvs/" + id + "/review").retrieve().body(ATS.dto.CvReviewResponse.class);
         assertEquals(1, read.version()); assertTrue(Set.of("Cửa sổ A", "Cửa sổ B").contains(read.note()));
     }
 
     @Test @Timeout(30)
-    void queueDetailDownloadAndDeletionUseOwnedPersistedData() throws Exception {
+    void queue_khiUploadThanhCong_xemChiTietTaiFileVaXoaDungDuLieuCuaChuSoHuu() throws Exception {
+        // Arrange
         var good = uploads.uploadCvs(job.getJobId(), List.of(validPdf()), owner.getId()).get(0);
+
+        // Act
         Long id = good.getCvId();
         await(() -> transactions.getStatus(id, owner.getId()).getStatus() == CVStatus.PARSED);
         RestClient client = queueClient();
         String path = "/api/v1/cvs/" + id;
         var queue = client.get().uri("/api/v1/cvs?jobId=" + job.getJobId()).retrieve().body(ATS.dto.CvQueueResponse.class);
+        var detail = client.get().uri(path).retrieve().body(ATS.dto.CvExtractionDetail.class);
+        byte[] downloaded = client.get().uri(path + "/file").retrieve().body(byte[].class);
+
+        // Assert
         assertEquals(1, queue.totalElements());
         assertEquals(1, queue.statusCounts().get("PARSED"));
         assertEquals("valid.pdf", queue.items().get(0).filename());
         assertTrue(queue.items().get(0).textExtracted());
-        var detail = client.get().uri(path).retrieve().body(ATS.dto.CvExtractionDetail.class);
         assertEquals(id, detail.cv().cvId());
         assertEquals(CVStatus.PARSED, detail.cv().status());
-        byte[] downloaded = client.get().uri(path + "/file").retrieve().body(byte[].class);
         assertArrayEquals(objects.get(good.getFilePath()), downloaded);
         assertEquals(401, RestClient.create("http://127.0.0.1:" + environment.getProperty("local.server.port"))
                 .get().uri(path + "/file").<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
@@ -598,16 +685,23 @@ class CvUploadIntegrationTests {
     }
 
     @Test
-    void deleteKeepsCleanupTicketWhenMinioFailsAndRejectsActiveProcessing() {
+    void delete_khiMinioLoi_giuCleanupTicketVaTuChoiCvDangXuLy() {
+        // Arrange
         CVs cv = new CVs(); cv.setJob(job); cv.setFilePath("test/" + UUID.randomUUID() + ".pdf");
         paths.add(cv.getFilePath());
         cv.setStatus(CVStatus.PARSING); cvs.saveAndFlush(cv);
         RestClient client = queueClient(); String path = "/api/v1/cvs/" + cv.getCvId();
-        assertEquals(409, client.delete().uri(path).<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue());
-        assertTrue(cvs.existsById(cv.getCvId()));
+
+        // Act
+        int parsingConflict = client.delete().uri(path).<Integer>exchange((req, res) -> res.getStatusCode().value()).intValue();
         cv.setStatus(CVStatus.PARSED_FAILED); cvs.saveAndFlush(cv);
         doThrow(new IllegalStateException("MinIO unavailable")).when(storage).deleteFile(cv.getFilePath());
-        assertEquals(204, client.delete().uri(path).retrieve().toBodilessEntity().getStatusCode().value());
+        int deleted = client.delete().uri(path).retrieve().toBodilessEntity().getStatusCode().value();
+
+        // Assert
+        assertEquals(409, parsingConflict);
+        assertTrue(cvs.existsById(cv.getCvId()));
+        assertEquals(204, deleted);
         assertFalse(cvs.existsById(cv.getCvId()));
         assertTrue(pending.existsById(cv.getFilePath()));
         doNothing().when(storage).deleteFile(cv.getFilePath());
@@ -616,10 +710,13 @@ class CvUploadIntegrationTests {
     }
 
     @Test
-    void queueAndFileRejectAnotherOwnerAndClosedJobRejectsNewUploads() throws Exception {
+    void queue_khiNguoiKhacHoacJobDong_tuChoiTruyCapVaUploadMoi() throws Exception {
+        // Arrange
         User another = new User(); another.setEmail("queue-owner-" + UUID.randomUUID() + "@example.invalid");
         another.setPasswordHash("fixture"); another.setRole(Role.RECRUITER); another.setUserStatus(UserStatus.ACTIVE);
         another = users.saveAndFlush(another);
+
+        // Act
         try {
             CVs cv = new CVs(); cv.setJob(job); cv.setFilePath("test/owner.pdf"); cv.setStatus(CVStatus.PARSED_FAILED);
             cv = cvs.saveAndFlush(cv);

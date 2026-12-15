@@ -43,48 +43,252 @@ class CvReviewServiceTests {
         cv.setHrReviewVersion(0L);
     }
 
+    private void stubOwnedReviewPath() {
+        when(cvs.findOwnedJobId(20L, 1L)).thenReturn(Optional.of(10L));
+        when(jobs.findOwnedForUpdate(10L, 1L)).thenReturn(Optional.of(job));
+        when(cvs.findLocked(20L)).thenReturn(Optional.of(cv));
+    }
+
+    // ------------------------------------------------------------------ save: happy path
+
     @Test
-    void saveUpdatesReviewIncrementsVersionAndSupportsCrossOwnerScope() {
+    void save_khiHopLe_capNhatReviewVaTangVersion() {
+        // Arrange
         when(cvs.findJobIdByCvId(20L)).thenReturn(Optional.of(10L));
         when(jobs.findForUpdate(10L)).thenReturn(Optional.of(job));
         when(cvs.findLocked(20L)).thenReturn(Optional.of(cv));
 
-        CvReviewResponse saved = service.save(20L, null, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "Ứng viên tốt", 0L));
-        assertEquals(HrReviewStatus.SHORTLISTED, saved.reviewStatus());
-        assertEquals("Ứng viên tốt", saved.note());
-        assertEquals(1L, saved.version());
-        assertNotNull(saved.reviewedAt());
+        // Act
+        CvReviewResponse saved = service.save(20L, null,
+                new CvReviewRequest(HrReviewStatus.SHORTLISTED, "Ứng viên tốt", 0L));
 
-        // Idempotent save with identical status & note does not bump version
-        CvReviewResponse same = service.save(20L, null, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "Ứng viên tốt", 1L));
-        assertEquals(1L, same.version());
+        // Assert
+        assertAll(
+                () -> assertEquals(HrReviewStatus.SHORTLISTED, saved.reviewStatus()),
+                () -> assertEquals("Ứng viên tốt", saved.note()),
+                () -> assertEquals(1L, saved.version()),
+                () -> assertNotNull(saved.reviewedAt()),
+                () -> assertTrue(saved.canReview()),
+                () -> assertTrue(saved.canEdit()));
+        verify(cvs).findJobIdByCvId(20L);
+        verify(jobs).findForUpdate(10L);
+        verify(cvs).findLocked(20L);
     }
 
     @Test
-    void saveRejectsStaleVersionClosedJobUnreadyCvAndInvalidInput() {
-        when(cvs.findOwnedJobId(20L, 1L)).thenReturn(Optional.of(10L));
-        when(jobs.findOwnedForUpdate(10L, 1L)).thenReturn(Optional.of(job));
+    void save_khiTrangThaiVaGhiChuKhongDoi_khongTangVersion() {
+        // Arrange
+        when(cvs.findJobIdByCvId(20L)).thenReturn(Optional.of(10L));
+        when(jobs.findForUpdate(10L)).thenReturn(Optional.of(job));
+        when(cvs.findLocked(20L)).thenReturn(Optional.of(cv));
+        service.save(20L, null, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "Ứng viên tốt", 0L));
+
+        // Act
+        CvReviewResponse same = service.save(20L, null,
+                new CvReviewRequest(HrReviewStatus.SHORTLISTED, "Ứng viên tốt", 1L));
+
+        // Assert
+        assertEquals(1L, same.version());
+        assertEquals(HrReviewStatus.SHORTLISTED, cv.getHrReviewStatus());
+    }
+
+    @Test
+    void save_khiUserIdKhacNull_dungTruyVanTheoChuSoHuu() {
+        // Arrange
+        stubOwnedReviewPath();
+
+        // Act
+        CvReviewResponse saved = service.save(20L, 1L,
+                new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", 0L));
+
+        // Assert
+        assertEquals(1L, saved.version());
+        verify(cvs).findOwnedJobId(20L, 1L);
+        verify(jobs).findOwnedForUpdate(10L, 1L);
+    }
+
+    @Test
+    void save_khiChuyenVePending_xoaReviewedAt() {
+        // Arrange
+        cv.setHrReviewStatus(HrReviewStatus.SHORTLISTED);
+        cv.setHrReviewedAt(java.time.LocalDateTime.now());
+        when(cvs.findJobIdByCvId(20L)).thenReturn(Optional.of(10L));
+        when(jobs.findForUpdate(10L)).thenReturn(Optional.of(job));
         when(cvs.findLocked(20L)).thenReturn(Optional.of(cv));
 
-        // Validation errors (400)
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-                () -> service.save(20L, 1L, new CvReviewRequest(null, "note", 0L))).getStatusCode());
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "x".repeat(5001), 0L))).getStatusCode());
+        // Act
+        CvReviewResponse saved = service.save(20L, null,
+                new CvReviewRequest(HrReviewStatus.PENDING, "chờ đánh giá", 0L));
 
-        // Optimistic locking conflict (409)
-        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", 99L))).getStatusCode());
+        // Assert
+        assertNull(saved.reviewedAt());
+        assertEquals(HrReviewStatus.PENDING, saved.reviewStatus());
+    }
 
-        // Unready CV cannot be shortlisted/rejected (409)
+    // ------------------------------------------------------------------ save: validation (400)
+
+    @Test
+    void save_khiReviewStatusNull_nemBadRequest() {
+        // Arrange
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L, new CvReviewRequest(null, "note", 0L)));
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(cvs, jobs);
+    }
+
+    @Test
+    void save_khiNoteNull_nemBadRequest() {
+        // Arrange
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.SHORTLISTED, null, 0L)));
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(cvs, jobs);
+    }
+
+    @Test
+    void save_khiNoteDaiHon5000KyTu_nemBadRequest() {
+        // Arrange
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L,
+                        new CvReviewRequest(HrReviewStatus.SHORTLISTED, "x".repeat(5001), 0L)));
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(cvs, jobs);
+    }
+
+    @Test
+    void save_khiExpectedVersionNull_nemBadRequest() {
+        // Arrange
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", null)));
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(cvs, jobs);
+    }
+
+    @Test
+    void save_khiExpectedVersionAm_nemBadRequest() {
+        // Arrange
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", -1L)));
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(cvs, jobs);
+    }
+
+    // ------------------------------------------------------------------ save: state conflicts (409) and not found
+
+    @Test
+    void save_khiExpectedVersionCu_nemConflict() {
+        // Arrange
+        stubOwnedReviewPath();
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L,
+                        new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", 99L)));
+
+        // Assert
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals(0L, cv.getHrReviewVersion());
+    }
+
+    @Test
+    void save_khiCvChuaSanSangVaReject_nemConflict() {
+        // Arrange
         cv.setStatus(CVStatus.PARSING);
-        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.REJECTED, "ok", 0L))).getStatusCode());
+        stubOwnedReviewPath();
 
-        // Closed job cannot be edited (409)
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L,
+                        new CvReviewRequest(HrReviewStatus.REJECTED, "ok", 0L)));
+
+        // Assert
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals(HrReviewStatus.PENDING, cv.getHrReviewStatus());
+    }
+
+    @Test
+    void save_khiJobDaDong_nemConflict() {
+        // Arrange
         cv.setStatus(CVStatus.PARSED);
         job.setStatus(JobStatus.CLOSED);
-        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-                () -> service.save(20L, 1L, new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", 0L))).getStatusCode());
+        stubOwnedReviewPath();
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L,
+                        new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", 0L)));
+
+        // Assert
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(cvs, never()).findLocked(anyLong());
+    }
+
+    @Test
+    void save_khiKhongTimThayCv_nemNotFound() {
+        // Arrange
+        when(cvs.findOwnedJobId(20L, 1L)).thenReturn(Optional.empty());
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.save(20L, 1L,
+                        new CvReviewRequest(HrReviewStatus.SHORTLISTED, "ok", 0L)));
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        verifyNoInteractions(jobs);
+    }
+
+    // ------------------------------------------------------------------ get
+
+    @Test
+    void get_khiTimThay_traVeTrangThaiReview() {
+        // Arrange
+        cv.setStatus(CVStatus.PARSED);
+        when(cvs.findOwned(20L, 1L)).thenReturn(Optional.of(cv));
+
+        // Act
+        CvReviewResponse response = service.get(20L, 1L);
+
+        // Assert
+        assertAll(
+                () -> assertEquals(20L, response.cvId()),
+                () -> assertEquals(10L, response.jobId()),
+                () -> assertEquals(HrReviewStatus.PENDING, response.reviewStatus()),
+                () -> assertEquals(0L, response.version()),
+                () -> assertTrue(response.canReview()),
+                () -> assertTrue(response.canEdit()));
+    }
+
+    @Test
+    void get_khiKhongTimThay_nemNotFound() {
+        // Arrange
+        when(cvs.findOwned(20L, 99L)).thenReturn(Optional.empty());
+
+        // Act
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.get(20L, 99L));
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 }
